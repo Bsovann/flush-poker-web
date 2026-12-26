@@ -5,7 +5,7 @@ import tseslint from 'typescript-eslint'
 // Keep cross-workspace imports on the public entry points, including re-exports.
 const allowed = {
   'apps/web': ['react', 'react-dom/client', '@flush/protocol'],
-  'apps/server': ['fastify', '@flush/poker', '@flush/protocol'],
+  'apps/server': ['node:crypto', 'fastify', '@flush/poker', '@flush/protocol'],
   'packages/protocol': ['zod'],
   'packages/poker': [],
 }
