@@ -46,9 +46,23 @@ function repository() {
 test('the message hook checks the subject and ignores the explanatory body', () => {
   const { write, check } = repository()
   const args = ['--message-file', 'message']
-  write('message', 'feat(poker-engine)!: change seat IDs\n\nExplain the migration.\n')
-  check(0, args)
-  for (const subject of ['Merge fake', 'fix: ', 'fix: add tests.', 'docs: ' + 'a'.repeat(67)]) {
+  for (const subject of [
+    'Poker engine: Change seat IDs.\n\nExplain the migration.\n',
+    'ci: enforce contributor and changelog rules before merge',
+    'Hand history: Show the result of each pot, including the returned chips and the final balances.',
+  ]) {
+    write('message', subject)
+    check(0, args)
+  }
+  for (const subject of [
+    'Merge fake',
+    ': Missing title',
+    'Title: ',
+    'Title:Missing space',
+    'Title:  Extra space',
+    ' Title: Leading space',
+    'Title: Trailing space ',
+  ]) {
     write('message', subject)
     check(1, args)
   }
@@ -57,61 +71,63 @@ test('the message hook checks the subject and ignores the explanatory body', () 
 test('a valid tip cannot hide an invalid earlier commit', () => {
   const { commit, check } = repository()
   commit('wip')
-  commit('docs: explain blind order')
+  commit('House rules: Explain blind order')
   check(1)
 })
 
-test('empty ranges and template-only changes cannot satisfy a fix', () => {
+test('empty ranges and template-only changes cannot satisfy a runtime edit', () => {
   const { write, commit, check } = repository()
   check(0, ['base'], { GITHUB_EVENT_NAME: 'push' })
   check(1)
   write(`${fragments}/00000-template.yml`, patch)
-  commit('fix: correct scrolling')
+  write('apps/web/src/styles.css', 'body { overflow: auto }')
+  commit('Mobile layout: Correct scrolling')
   check(1)
   write(`${fragments}/scroll.yml`, patch)
-  commit('docs: describe the fix')
+  commit('Changelog: Describe the fix')
   check(0)
-  check(1, ['base'], { PR_TITLE: 'fix!: change the scrolling API' })
 })
 
 test('CI checks the actual pull request range and title even when the target branch advances', () => {
   const { commit, git, write, check } = repository()
   write('README.md', 'Getting started')
-  commit('docs: explain setup')
+  commit('Local setup: Explain installation')
   const head = git('rev-parse', 'HEAD')
   git('switch', '-q', 'base')
   write('changelog/changelog.md', 'New release on base')
   commit('Release v1.0.0')
   const ci = { GITHUB_EVENT_NAME: 'pull_request', PR_BASE: git('rev-parse', 'HEAD'), PR_HEAD: head }
-  check(0, [], { ...ci, PR_TITLE: 'docs: explain setup' })
+  check(0, [], { ...ci, PR_TITLE: 'Local setup: Explain installation.' })
   check(1, [], { ...ci, PR_TITLE: 'Quick edit' })
-  check(1, [], { ...ci, PR_TITLE: 'feat: change behavior' })
+  check(1, [], { ...ci, PR_TITLE: 'Setup: Explain installation\nSecond line' })
   check(1, [], ci)
 })
 
-test('only new committed fragments count toward the highest required impact', () => {
+test('a breaking change requires a new major fragment even when a patch is present', () => {
   const { write, commit, check } = repository()
   write('apps/web/src/App.tsx', 'new feature')
-  commit('feat(web): add a button')
+  commit('Waiting room: Add a button')
+  check(1)
   write(`${fragments}/fix.yml`, patch)
-  commit('fix(web): correct scrolling')
   write(`${fragments}/button.yaml`, feature)
   check(1)
-  commit('docs: record button changes')
+  commit('Release notes: Record button changes')
   check(0)
-  commit('fix: remove a field\n\nBREAKING CHANGE: use the replacement field')
+  commit('Public API: Remove a field\n\nBREAKING CHANGE: use the replacement field')
   check(1)
   write(`${fragments}/field.yml`, 'major_changes: ["(api) Replace a field."]')
-  commit('docs: explain migration')
+  commit('Migration guide: Explain the replacement')
   check(0)
 })
 
 test('runtime edits need a fragment unless explicitly classified as a refactor', () => {
   const { write, commit, check } = repository()
   write('packages/poker/src/hand.ts', 'renamed helper')
-  commit('refactor(poker): rename helper')
-  check(0, ['base'], { PR_TITLE: 'refactor(poker): rename helper' })
-  check(1, ['base'], { PR_TITLE: 'docs: explain helper' })
+  commit('Refactor: Rename helper')
+  check(0, ['base'], { PR_TITLE: 'REFACTOR: Rename helper' })
+  check(1, ['base'], { PR_TITLE: 'Poker engine: Explain helper' })
+  commit('Refactor: Replace helper\n\nBREAKING-CHANGE: use the new name')
+  check(1, ['base'], { PR_TITLE: 'Refactor: Rename helper' })
 })
 
 test.each([
@@ -124,6 +140,6 @@ test.each([
   const { write, commit, check } = repository()
   write(`${fragments}/new.yml`, patch)
   write(file, contents)
-  commit('fix: correct scrolling')
+  commit('Mobile layout: Correct scrolling')
   check(1)
 })

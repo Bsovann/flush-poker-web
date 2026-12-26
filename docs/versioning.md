@@ -23,15 +23,9 @@ bug_fixes:
   - (poker) Return the uncalled portion of an all-in bet before splitting the pot.
 ```
 
-Include a new fragment for each user-visible change. The PR check compares the [commit subjects and PR title](../AGENTS.md#commits-and-pull-requests) with the following minimum impact. The highest requirement across the whole PR wins.
+Include a new fragment for each user-visible change. Choose the category by its effect on players and callers. The fragment determines the version increment. The [commit subject and PR title](../AGENTS.md#commits-and-pull-requests) describe the work in plain language. A `BREAKING CHANGE:` or `BREAKING-CHANGE:` commit footer requires a `major_changes` entry.
 
-| Signal                                                                        | Required category         |
-| ----------------------------------------------------------------------------- | ------------------------- |
-| `!` in the header or a `BREAKING CHANGE:` or `BREAKING-CHANGE:` commit footer | `major_changes`           |
-| `feat`                                                                        | `minor_changes` or higher |
-| `fix`, `perf` or `revert`                                                     | `bug_fixes` or higher     |
-
-Changes in app or package `src/`, app `public/` or app `index.html` also need a fragment. For a behavior-preserving refactor, use a `refactor` PR title and explain why behavior is unchanged. This exception cannot override the table above. Internal-only test, CI and documentation changes can omit a fragment.
+Changes in app or package `src/`, app `public/` or app `index.html` also need a fragment. For a behavior-preserving refactor, use a PR title such as `Refactor: Extract the payout helper` and explain why behavior is unchanged. This exception applies only to non-breaking changes. Internal-only test, CI and documentation changes can omit a fragment.
 
 Only direct `.yml` or `.yaml` files newly added in `changelog/fragment/` since the common ancestor count. Keep existing fragments intact. The template never counts. The release workflow owns the two generated histories and all product versions.
 

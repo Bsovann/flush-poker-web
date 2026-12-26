@@ -17,16 +17,15 @@ These instructions apply to developers and AI assistants working anywhere in thi
 
 ## Commits and pull requests
 
-Use this [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) format for **every non-merge commit and the PR title**. The subject must fit on one line of at most 72 characters, with one space after the colon and no final period. Use an imperative summary that names the change. The lowercase scope is optional and may include digits and single hyphens.
+Use **`Title: Description`** for every non-merge commit subject and PR title. Write a short title and a specific description on one line. Separate them with a colon and one space. Both parts are required.
 
 ```text
-fix(poker): return uncalled chips before splitting the pot
-feat(web): show the acting seat
-feat(protocol)!: replace the action identifier
-docs: explain the release process
+Poker engine: Return uncalled chips before splitting the pot
+Table controls: Show the acting seat
+Release: Publish v0.2.0
 ```
 
-Use `feat`, `fix`, `perf`, `revert`, `refactor`, `test`, `docs`, `style`, `build`, `ci` or `chore`. Mark a breaking change with `!` before the colon or a `BREAKING CHANGE:` footer. Explain the migration in the body. Use actual merge commits for merges. A subject starting with “Merge” gives an ordinary commit no exemption.
+For breaking changes, describe the migration in a `BREAKING CHANGE:` footer. Git-generated merge subjects are exempt.
 
 Follow the [fragment rules](docs/versioning.md#record-a-change) before committing. Let the release workflow update versions, tags and published history. Keep commits focused so a reviewer can trace each change to its tests and release note.
 
@@ -36,7 +35,7 @@ Follow the [fragment rules](docs/versioning.md#record-a-change) before committin
 2. With the changes committed and the base ref up to date, check the proposed title and the entire branch. Replace the example title and base with your own.
 
    ```sh
-   PR_TITLE='fix(poker): return uncalled chips' npm run pr:check -- origin/master
+   PR_TITLE='Poker engine: Return uncalled chips' npm run pr:check -- origin/master
    ```
 
    This checks committed content only. Review `git status -sb` for missing work. Reword invalid commits on your own branch before submitting. Coordinate with collaborators before rewriting shared history.

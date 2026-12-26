@@ -2,8 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { categories, impact, parseFragment } from './changelog.ts'
 
-const header =
-  /^(feat|fix|perf|refactor|docs|test|build|ci|chore|revert|style)(?:\([a-z0-9]+(?:-[a-z0-9]+)*\))?(!)?: (\S.*)$/
+const header = /^([^:\r\n]+): (\S[^\r\n]*)$/
 const levels = ['none', ...categories.toReversed()]
 
 function git(...args: string[]) {
@@ -12,18 +11,13 @@ function git(...args: string[]) {
 
 function subject(line: string, label: string) {
   const match = header.exec(line)
-  if (!match || line.trim() !== line || line.endsWith('.') || [...line].length > 72) {
+  const title = match?.[1]
+  if (!title || title.trim() !== title || line.trim() !== line) {
     throw new Error(
-      `${label} must use type(scope): summary, e.g. "fix(poker): return uncalled chips" ` +
-        '(scope optional, 72 characters maximum, no final period). See AGENTS.md.',
+      `${label} must use Title: Description, e.g. "Poker engine: Return uncalled chips". See AGENTS.md.`,
     )
   }
-  const [, type = '', breaking] = match
-  const patch = ['fix', 'perf', 'revert'].includes(type)
-  return {
-    impact: breaking ? 3 : type === 'feat' ? 2 : patch ? 1 : 0,
-    refactor: type === 'refactor',
-  }
+  return title.toLowerCase() === 'refactor'
 }
 
 function checkMessage(path: string) {
@@ -51,17 +45,17 @@ function checkRange(baseRef: string, headRef: string, title?: string) {
     throw new Error('No new commits to check. Commit your changes or check the base ref.')
   }
 
-  const pr = title === undefined ? undefined : subject(title, 'PR title')
-  let required = pr?.impact ?? 0
+  const prRefactor = title === undefined ? undefined : subject(title, 'PR title')
+  let required = 0
   let refactor = false
   // Compare the actual branch commits, excluding the synthetic GitHub merge and base history.
   const log = git('log', '--no-merges', '-z', '--format=%h%x00%B', `${base}..${head}`).split('\0')
   for (let i = 0; i + 1 < log.length; i += 2) {
     const message = log[i + 1]!
-    const commit = subject(message.split(/\r?\n/)[0] ?? '', `Commit ${log[i]}`)
-    const breaking = /^BREAKING[ -]CHANGE:/m.test(message)
-    required = Math.max(required, breaking ? 3 : commit.impact)
-    refactor ||= commit.refactor
+    const [summary = '', ...body] = message.split(/\r?\n/)
+    const commitRefactor = subject(summary, `Commit ${log[i]}`)
+    if (body.some((line) => /^BREAKING[ -]CHANGE:/.test(line))) required = 3
+    refactor ||= commitRefactor
   }
 
   let runtime = false
@@ -89,7 +83,7 @@ function checkRange(baseRef: string, headRef: string, title?: string) {
     provided = Math.max(provided, impact(notes))
   }
 
-  if (runtime && !(pr?.refactor ?? refactor)) required = Math.max(required, 1)
+  if (runtime && !(prRefactor ?? refactor)) required = Math.max(required, 1)
   if (provided < required) {
     throw new Error(
       `Add a new changelog/fragment/*.yml with ${levels[required]} or higher impact. See docs/versioning.md.`,
