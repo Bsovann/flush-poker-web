@@ -1,3 +1,0 @@
-minor_changes:
-  - '(ci) Check the Title: Description format and changelog entries before merging.'
-  - (contributors) Add a development guide and a local hook for checking commit messages.
