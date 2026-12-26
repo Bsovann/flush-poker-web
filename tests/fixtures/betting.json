@@ -1,0 +1,90 @@
+{
+  "button": "A",
+  "blinds": { "A": 10, "B": 20 },
+  "afterBlinds": {
+    "street": "preflop",
+    "turn": "A",
+    "version": 1,
+    "stacks": { "A": 1990, "B": 1980 },
+    "pot": 30
+  },
+  "legal": [
+    {
+      "sessionSeat": "A",
+      "command": { "id": "raise-1", "version": 1, "move": "raiseTo", "amount": 60 },
+      "expected": {
+        "acceptedId": "raise-1",
+        "debit": 50,
+        "state": {
+          "street": "preflop",
+          "turn": "B",
+          "version": 2,
+          "stacks": { "A": 1940, "B": 1980 },
+          "pot": 80
+        }
+      }
+    },
+    {
+      "sessionSeat": "B",
+      "command": { "id": "call-2", "version": 2, "move": "call" },
+      "expected": {
+        "acceptedId": "call-2",
+        "debit": 40,
+        "state": {
+          "street": "flop",
+          "turn": "B",
+          "version": 3,
+          "stacks": { "A": 1940, "B": 1940 },
+          "pot": 120
+        }
+      }
+    }
+  ],
+  "droppedAcknowledgment": [
+    {
+      "sessionSeat": "A",
+      "command": { "id": "call-1", "version": 1, "move": "call" },
+      "expected": {
+        "acceptedId": "call-1",
+        "debit": 10,
+        "state": {
+          "street": "preflop",
+          "turn": "B",
+          "version": 2,
+          "stacks": { "A": 1980, "B": 1980 },
+          "pot": 40
+        }
+      }
+    },
+    {
+      "sessionSeat": "A",
+      "command": { "id": "call-1", "version": 1, "move": "call" },
+      "expected": {
+        "acceptedId": "call-1",
+        "debit": 0,
+        "state": {
+          "street": "preflop",
+          "turn": "B",
+          "version": 2,
+          "stacks": { "A": 1980, "B": 1980 },
+          "pot": 40
+        }
+      }
+    }
+  ],
+  "outOfTurn": {
+    "sessionSeat": "B",
+    "command": { "id": "early-check", "version": 1, "move": "check" },
+    "expected": {
+      "error": "OUT_OF_TURN",
+      "debit": 0,
+      "state": {
+        "street": "preflop",
+        "turn": "A",
+        "version": 1,
+        "stacks": { "A": 1990, "B": 1980 },
+        "pot": 30
+      }
+    }
+  }
+}

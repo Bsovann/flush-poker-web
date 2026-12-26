@@ -1,0 +1,32 @@
+{
+  "pairOverHighCard": {
+    "board": ["Ac", "9d", "7h", "4s", "2c"],
+    "hole": { "A": ["Ad", "Kc"], "B": ["Qs", "Js"] },
+    "pot": 40,
+    "expected": {
+      "winners": ["A"],
+      "awards": { "A": 40, "B": 0 },
+      "reason": "A has a pair of aces. B has ace high."
+    }
+  },
+  "kingKicker": {
+    "board": ["Ac", "9d", "7h", "4s", "2c"],
+    "hole": { "A": ["Ad", "Kc"], "B": ["Ah", "Qs"] },
+    "pot": 40,
+    "expected": {
+      "winners": ["A"],
+      "awards": { "A": 40, "B": 0 },
+      "reason": "Both have a pair of aces. A's king kicker beats B's queen."
+    }
+  },
+  "royalFlushOnBoard": {
+    "board": ["Ts", "Js", "Qs", "Ks", "As"],
+    "hole": { "A": ["Ad", "Kc"], "B": ["Ah", "Qc"] },
+    "pot": 40,
+    "expected": {
+      "winners": ["A", "B"],
+      "awards": { "A": 20, "B": 20 },
+      "reason": "Both eligible seats play the board and split the pot evenly."
+    }
+  }
+}

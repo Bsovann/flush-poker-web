@@ -1,0 +1,13 @@
+import { createServer } from 'vite'
+import { buildServer } from '../apps/server/src/app.ts'
+
+const api = buildServer()
+const address = await api.listen({ host: '127.0.0.1', port: 3000 })
+console.log(`Health: ${address}/health`)
+
+const web = await createServer({
+  root: 'apps/web',
+  server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy: { '/health': address } },
+})
+await web.listen()
+web.printUrls()

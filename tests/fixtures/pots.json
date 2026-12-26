@@ -1,0 +1,8 @@
+{
+  "committed": { "A": 50, "B": 100, "C": 200 },
+  "expected": {
+    "returned": { "A": 0, "B": 0, "C": 100 },
+    "main": { "amount": 150, "eligible": ["A", "B", "C"] },
+    "side": { "amount": 100, "eligible": ["B", "C"] }
+  }
+}

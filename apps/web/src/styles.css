@@ -1,0 +1,120 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #fff8e8;
+  background: #06251f;
+}
+
+body,
+h1,
+p {
+  margin: 0;
+}
+
+main {
+  --inset: clamp(0.75rem, 2.5vw, 2rem);
+  position: relative;
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: calc(var(--inset) + 1rem);
+  display: grid;
+  grid-template-rows: minmax(4rem, 1fr) auto minmax(4rem, 1fr);
+  justify-items: center;
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 40%, #125645, transparent 72%);
+}
+
+main::before {
+  content: '';
+  position: absolute;
+  inset: var(--inset);
+  border: 1px solid #ebc58055;
+  border-radius: 2rem;
+  pointer-events: none;
+}
+
+.welcome {
+  grid-row: 2;
+  display: grid;
+  justify-items: center;
+  gap: 1.25rem;
+}
+
+.cards {
+  width: min(76vw, 23rem);
+  fill: #0a342d;
+  font:
+    bold 24px Georgia,
+    serif;
+  text-anchor: middle;
+  filter: drop-shadow(0 12px 12px #03171266);
+}
+
+.cards > g {
+  filter: drop-shadow(-2px 2px 3px #10281955);
+}
+
+h1 {
+  font:
+    500 clamp(2.75rem, 12vw, 7rem) / 1 Georgia,
+    'Times New Roman',
+    serif;
+  letter-spacing: -0.055em;
+}
+
+h1 span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+  font:
+    650 0.75rem system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.25em;
+  color: #f2ce82;
+}
+
+h1 span::before,
+h1 span::after {
+  content: '';
+  width: 2.5rem;
+  height: 1px;
+  background: currentColor;
+}
+
+.welcome p {
+  max-width: 35ch;
+  font-size: clamp(1rem, 2vw, 1.2rem);
+  line-height: 1.55;
+  color: #d2e3db;
+  text-wrap: balance;
+}
+
+.welcome p:last-child {
+  font-size: 0.95rem;
+  color: #f2ce82;
+}
+
+[role='status'] {
+  grid-row: 3;
+  align-self: end;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.8125rem;
+  color: #c5d9cf;
+}
+
+[role='status']::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #f2ce82;
+}
+
+[data-status='online']::before {
+  background: #74e8aa;
+}
