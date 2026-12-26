@@ -19,6 +19,8 @@ Open [Flush Poker](http://127.0.0.1:5173/), create a table and share its invite 
 
 The [Fastify health endpoint](http://127.0.0.1:3000/health) should return HTTP 200 with `{"version":1,"status":"ok"}`. Vite proxies [the web origin's health path](http://127.0.0.1:5173/health) to the same handler.
 
+Closing a browser or losing a connection can produce a single `Table WebSocket client disconnected` notice per affected connection in development. If this happens during play, check that the table returns to **Connected**. Vite still reports failed connection attempts and backend errors separately.
+
 Press **Ctrl+C** in the terminal to stop both servers. Restart after server changes. Vite reloads browser changes. If startup fails because a port is in use, free port 3000 or 5173 and retry.
 
 ## Verify a fresh checkout
