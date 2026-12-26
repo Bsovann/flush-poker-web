@@ -1,6 +1,6 @@
 # Flush Poker Web
 
-A private, play-money Texas Hold’em project for friends and family. Phase 1 adds a tested 2–6 seat engine. The browser has a welcome screen and a health check. Online play is planned for Phase 2.
+A private, play-money Texas Hold’em project for friends and family. Phase 2 lets two people play heads-up in separate browsers with private cards, live betting and seat recovery.
 
 Developers and AI assistants should start with [AGENTS.md](AGENTS.md) for the contribution procedure, commit format and pre-review checks.
 
@@ -15,7 +15,9 @@ npm run dev
 
 To follow a complete heads-up deal without starting the servers, run `npm run demo:hand` after installation. See the [Phase 1 engine guide](PHASE-1.md) for the API, tests and scope.
 
-Open [Flush Poker](http://127.0.0.1:5173/) and look for “Server online”. The welcome page checks the server once on load. Refresh to retry. The [Fastify health endpoint](http://127.0.0.1:3000/health) should return HTTP 200 with `{"version":1,"status":"ok"}`. Vite proxies [the web origin's health path](http://127.0.0.1:5173/health) to the same handler.
+Open [Flush Poker](http://127.0.0.1:5173/), create a table and share its invite link with another browser profile. Once both players are connected, the host can start the hand. Rooms live in memory and clear on restart. See [Phase 2](PHASE-2.md) for connecting across networks via HTTPS and verifying a complete game.
+
+The [Fastify health endpoint](http://127.0.0.1:3000/health) should return HTTP 200 with `{"version":1,"status":"ok"}`. Vite proxies [the web origin's health path](http://127.0.0.1:5173/health) to the same handler.
 
 Press **Ctrl+C** in the terminal to stop both servers. Restart after server changes. Vite reloads browser changes. If startup fails because a port is in use, free port 3000 or 5173 and retry.
 

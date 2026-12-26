@@ -7,7 +7,12 @@ console.log(`Health: ${address}/health`)
 
 const web = await createServer({
   root: 'apps/web',
-  server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy: { '/health': address } },
+  server: {
+    host: '127.0.0.1',
+    port: 5173,
+    strictPort: true,
+    proxy: { '/health': address, '/api': { target: address, ws: true } },
+  },
 })
 await web.listen()
 web.printUrls()

@@ -7,8 +7,14 @@
     "build": "vite build --ssr src/index.ts"
   },
   "dependencies": {
+    "@fastify/cookie": "11.1.6",
+    "@fastify/static": "11.0.0",
+    "@fastify/websocket": "11.3.8",
     "@flush/poker": "*",
     "@flush/protocol": "*",
     "fastify": "5.12.7"
+  },
+  "devDependencies": {
+    "@types/ws": "8.18.2"
   }
 }

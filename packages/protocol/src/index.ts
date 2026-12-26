@@ -1,3 +1,4 @@
+export * from './table.ts'
 import { z } from 'zod'
 
 export const healthSchema = z.strictObject({
