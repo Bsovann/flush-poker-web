@@ -1,0 +1,6 @@
+major_changes:
+  - (protocol) Refresh cached Phase 2 clients and update protocol consumers to room snapshot version 2 for six-seat tables, turn deadlines and payouts.
+minor_changes:
+  - (tables) Invite up to five friends and manage sit-outs, top-ups and hosting between hands.
+  - (tables) Recover seats and hands after a server restart with SQLite storage and server-owned turn timers.
+  - (table) Show side-pot payouts and send emoji reactions with a mute control.

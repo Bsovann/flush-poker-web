@@ -1,7 +1,8 @@
 import type { WebSocket } from '@fastify/websocket'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { createSchema, entrySchema, errorSchema, joinSchema, requestSchema } from '@flush/protocol'
-import { Table, roomLifetime } from './table.ts'
+import { Table } from './table.ts'
+import { TableStore } from './table-store.ts'
 
 const cookieName = 'flushSeat'
 const error = (message: string) => errorSchema.parse({ type: 'error', message })
@@ -13,34 +14,54 @@ function grant(reply: FastifyReply, table: Table, secret: string, secure: boolea
     sameSite: 'strict',
     secure,
     path: '/api/rooms/' + table.id,
-    maxAge: Math.ceil(roomLifetime / 1000),
+    maxAge: Math.ceil((table.expires - Date.now()) / 1000),
   })
   return entrySchema.parse({ room: table.id })
 }
 
-export async function roomRoutes(app: FastifyInstance, options: { publicOrigin?: string }) {
-  const tables = new Map<string, Table>()
+export async function roomRoutes(
+  app: FastifyInstance,
+  options: { publicOrigin?: string; databasePath: string; turnMs: number },
+) {
+  const store = new TableStore(options.databasePath)
+  const tables = new Map(
+    store.load().map((state) => [state.id, new Table(store, options.turnMs, state)]),
+  )
+  const turns = setInterval(
+    () => {
+      for (const table of tables.values()) {
+        try {
+          table.expireTurn()
+        } catch (err) {
+          app.log.error({ err }, 'Could not persist the timeout move')
+        }
+      }
+    },
+    Math.min(250, options.turnMs),
+  )
+  turns.unref()
   const awaitingPong = new WeakSet<WebSocket>()
   const sweep = setInterval(() => {
     for (const table of tables.values()) {
       if (table.expired) tables.delete(table.id)
       else table.expireInvite()
-      for (const member of table.members) {
-        for (const socket of member.sockets) {
-          if (table.expired) socket.close(4401, 'Table expired')
-          else if (awaitingPong.has(socket)) socket.terminate()
-          else {
-            awaitingPong.add(socket)
-            socket.ping()
-          }
+      for (const socket of table.connections()) {
+        if (table.expired) socket.close(4401, 'Table expired')
+        else if (awaitingPong.has(socket)) socket.terminate()
+        else {
+          awaitingPong.add(socket)
+          socket.ping()
         }
       }
     }
+    store.removeExpired()
   }, 30000)
   sweep.unref()
   app.addHook('onClose', async () => {
     clearInterval(sweep)
+    clearInterval(turns)
     tables.clear()
+    store.close()
   })
 
   app.addHook('onRequest', async (request, reply) => {
@@ -56,9 +77,10 @@ export async function roomRoutes(app: FastifyInstance, options: { publicOrigin?:
     const data = createSchema.safeParse(request.body)
     if (!data.success) return reply.code(400).send(error('Enter a name up to 20 characters.'))
     if (tables.size >= 1000) return reply.code(503).send(error('Tables are busy. Try again later.'))
-    const table = new Table()
+    const table = new Table(store, options.turnMs)
+    const secret = table.admit(data.data.name)!
     tables.set(table.id, table)
-    return grant(reply, table, table.admit(data.data.name)!, secure)
+    return grant(reply, table, secret, secure)
   })
   app.post<RoomRoute>('/rooms/:room/join', async (request, reply) => {
     const data = joinSchema.safeParse(request.body)
@@ -69,9 +91,7 @@ export async function roomRoutes(app: FastifyInstance, options: { publicOrigin?:
     if (!table || !secret)
       return reply
         .code(403)
-        .send(
-          error('This link has expired or both seats are taken. Ask the host for a new invite.'),
-        )
+        .send(error('This invite has expired, been replaced or the table is full.'))
     table.publish()
     return grant(reply, table, secret, secure)
   })
@@ -86,12 +106,8 @@ export async function roomRoutes(app: FastifyInstance, options: { publicOrigin?:
         socket.close(4401, 'Seat unavailable')
         return
       }
-      member.sockets.add(socket)
+      table.connect(socket, member)
       socket.on('pong', () => awaitingPong.delete(socket))
-      socket.on('close', () => {
-        member.sockets.delete(socket)
-        table.publish()
-      })
       socket.on('message', (raw, binary) => {
         if (table.expired) return socket.close(4401, 'Table expired')
         let input: unknown
@@ -101,12 +117,19 @@ export async function roomRoutes(app: FastifyInstance, options: { publicOrigin?:
           input = null
         }
         const parsed = requestSchema.safeParse(input)
-        const problem = parsed.success
-          ? table.handle(member, parsed.data)
-          : 'Invalid table message.'
-        if (problem) socket.send(JSON.stringify(error(problem)))
-        else table.publish()
+        try {
+          table.expireTurn()
+          const problem = parsed.success
+            ? table.handle(member, parsed.data)
+            : 'Invalid table message.'
+          if (problem) socket.send(JSON.stringify(error(problem)))
+          else if (parsed.success && parsed.data.type !== 'react') table.publish()
+        } catch (err) {
+          app.log.error({ err }, 'Could not process the table update')
+          socket.send(JSON.stringify(error('The table could not save the update. Try again.')))
+        }
       })
+      table.expireTurn()
       table.publish()
     },
   )

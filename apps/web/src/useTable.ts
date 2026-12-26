@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { responseSchema, type Snapshot, type TableRequest } from '@flush/protocol'
+import { responseSchema, type Snapshot, type TableRequest, type Reaction } from '@flush/protocol'
 
 export function useTable(room: string) {
   const [state, setState] = useState<Snapshot>()
@@ -7,8 +7,11 @@ export function useTable(room: string) {
     'connecting',
   )
   const [error, setError] = useState('')
+  const [reaction, setReaction] = useState<Reaction>()
+  const [receivedAt, setReceivedAt] = useState(0)
   const [busy, setBusy] = useState(false)
   const active = useRef<WebSocket | null>(null)
+  const seat = useRef<Snapshot['you']>()
   const pending = useRef<TableRequest | null>(null)
 
   useEffect(() => {
@@ -28,6 +31,14 @@ export function useTable(room: string) {
           return
         }
         const message = parsed.data
+        if (message.type === 'reaction') {
+          if (pending.current?.type === 'react' && message.seat === seat.current) {
+            pending.current = null
+            setBusy(false)
+          }
+          setReaction(message)
+          return
+        }
         if (message.type === 'error') {
           pending.current = null
           setBusy(false)
@@ -37,13 +48,15 @@ export function useTable(room: string) {
         const sent = pending.current
         if (
           !sent ||
-          sent.type !== 'play' ||
-          sent.hand !== message.hand ||
-          sent.command.version !== message.revision
+          (sent.type !== 'play' && sent.type !== 'react') ||
+          (sent.type === 'play' &&
+            (sent.hand !== message.hand || sent.command.version !== message.revision))
         ) {
           pending.current = null
           setBusy(false)
         }
+        seat.current = message.you
+        setReceivedAt(performance.now())
         setState(message)
         setStatus('online')
         delay = 500
@@ -85,5 +98,5 @@ export function useTable(room: string) {
     setBusy(true)
     active.current.send(JSON.stringify(request))
   }
-  return { state, status, error, send, disabled: status !== 'online' || busy }
+  return { state, status, error, send, reaction, receivedAt, disabled: status !== 'online' || busy }
 }

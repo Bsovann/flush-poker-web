@@ -158,12 +158,13 @@ export function startHand({ seats, button, deck, absent = [] }: Deal): Hand {
 export interface BetweenHands {
   absent?: readonly string[]
   topUp?: readonly string[]
+  newSeats?: readonly Seat[]
 }
 
 export function nextHand(
   previous: Hand,
   deck: readonly string[],
-  { absent = [], topUp = [] }: BetweenHands = {},
+  { absent = [], topUp = [], newSeats = [] }: BetweenHands = {},
 ): Hand {
   if (!previous.result) throw new Error('Hand still in progress')
   if (
@@ -174,6 +175,7 @@ export function nextHand(
     id,
     stack: topUp.includes(id) ? rules.startingChips : stack,
   }))
+  seats.push(...newSeats)
   const order = eligibleSeats(clockwise(seats, previous.button), absent)
   if (order.length < rules.minSeats) throw new Error('Need two eligible seats')
   // When moving to heads-up, avoid making the same seat post the big blind twice.
@@ -298,8 +300,8 @@ export function applyAction(hand: Hand, seat: string, command: Command) {
   return { ok: true as const, state, receipt: structuredClone(receipt), debit }
 }
 
-export function viewFor(hand: Hand, seat: string) {
-  if (!hand.players.some((p) => p.id === seat)) throw new Error('Unknown seat')
+export function viewFor(hand: Hand, seat: string | null) {
+  if (seat !== null && !hand.players.some((p) => p.id === seat)) throw new Error('Unknown seat')
   return {
     version: hand.version,
     button: hand.button,
@@ -317,7 +319,9 @@ export function viewFor(hand: Hand, seat: string) {
       sittingOut: p.hole.length === 0,
       committed: p.committed,
       streetBet: p.streetBet,
-      ...(seat === p.id || (hand.result?.showdown && live(p)) ? { hole: [...p.hole] } : {}),
+      ...(p.hole.length && (seat === p.id || (hand.result?.showdown && live(p)))
+        ? { hole: [...p.hole] }
+        : {}),
     })),
     result: structuredClone(hand.result),
   }

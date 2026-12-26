@@ -1,7 +1,9 @@
 import { createServer } from 'vite'
 import { buildServer } from '../apps/server/src/app.ts'
 
-const api = buildServer()
+const api = buildServer(undefined, {
+  databasePath: process.env.TABLE_DB_PATH ?? '.data/dev.sqlite',
+})
 const address = await api.listen({ host: '127.0.0.1', port: 3000 })
 console.log(`Health: ${address}/health`)
 
