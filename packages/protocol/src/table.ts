@@ -41,6 +41,17 @@ export const requestSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('deal'), hand: chips }),
   z.strictObject({ type: z.literal('play'), hand: chips, command }),
 ])
+// Bare requests remain valid for clients that only expect broadcasts and errors.
+const requestId = z.int().positive()
+export const requestFrameSchema = z.union([
+  requestSchema,
+  z.strictObject({ requestId, request: requestSchema }),
+])
+export const ackSchema = z.strictObject({
+  type: z.literal('ack'),
+  requestId,
+  error: z.string().optional(),
+})
 const card = z.string().regex(/^[2-9TJQKA][cdhs]$/)
 const legal = z.strictObject({
   fold: z.boolean(),
@@ -111,7 +122,7 @@ export const snapshotSchema = z
       ctx.addIssue({ code: 'custom', message: 'Unexpected private controls' })
     }
   })
-export const responseSchema = z.union([snapshotSchema, errorSchema, reactionSchema])
+export const responseSchema = z.union([snapshotSchema, errorSchema, reactionSchema, ackSchema])
 export type Snapshot = z.infer<typeof snapshotSchema>
 export type TableRequest = z.infer<typeof requestSchema>
 export type Player = z.infer<typeof player>

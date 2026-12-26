@@ -4,6 +4,7 @@ import { join as joinPath } from 'node:path'
 import WebSocket from 'ws'
 import { afterEach, expect, test, vi } from 'vitest'
 import { entrySchema, responseSchema, snapshotSchema, type Snapshot } from '@flush/protocol'
+import { TableStore } from '../apps/server/src/table-store.ts'
 import { buildServer } from '../apps/server/src/app.ts'
 
 const origin = 'https://poker.example'
@@ -14,6 +15,7 @@ let app: ReturnType<typeof buildServer>
 afterEach(async () => {
   vi.restoreAllMocks()
   await app.close()
+  vi.useRealTimers()
 })
 
 async function start(options?: Parameters<typeof buildServer>[1]) {
@@ -88,6 +90,50 @@ test('only same-origin guests with a valid invite can join and recover their own
   expect(reconnected.read().players[1]!.hole).toEqual(cards)
   expect(reconnected.read().players[0]!.hole).toBeUndefined()
 })
+test('a failed sweep continues with other rooms and retries both database operations', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  app = buildServer(origin)
+  for (const name of ['Alex', 'Sam']) {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/rooms',
+      headers,
+      payload: { name },
+    })
+    expect(created.statusCode).toBe(200)
+  }
+  const fail = () => {
+    throw new Error('Database busy')
+  }
+  const save = vi.spyOn(TableStore.prototype, 'save').mockImplementationOnce(fail)
+  const cleanup = vi.spyOn(TableStore.prototype, 'removeExpired').mockImplementationOnce(fail)
+  vi.setSystemTime(Date.now() + 31 * 60 * 1000)
+  vi.advanceTimersByTime(30000)
+  expect(save).toHaveBeenCalledTimes(2)
+  expect(cleanup).toHaveBeenCalledTimes(1)
+  vi.advanceTimersByTime(30000)
+  expect(save).toHaveBeenCalledTimes(3)
+  expect(save.mock.calls[2]![0].id).toBe(save.mock.calls[0]![0].id)
+  expect(cleanup).toHaveBeenCalledTimes(2)
+})
+
+test('only the requesting tab receives its acknowledgement, including on rejection', async () => {
+  const { host, path, hostCookie } = await open()
+  const second = await connect(path, hostCookie)
+  second.socket.send(JSON.stringify({ requestId: 1, request: { type: 'sitOut', value: true } }))
+  await vi.waitFor(() => {
+    expect(second.messages.at(-1)).toEqual({ type: 'ack', requestId: 1 })
+    expect(host.read().players[0]?.sittingOut).toBe(true)
+  })
+  expect(second.read().players[0]?.sittingOut).toBe(true)
+  expect(await second.send({ requestId: 2, request: { type: 'deal', hand: 0 } })).toEqual({
+    type: 'ack',
+    requestId: 2,
+    error: 'Wait for two ready players with chips.',
+  })
+  expect(host.messages.every((frame) => snapshotSchema.safeParse(frame).success)).toBe(true)
+})
+
 test('inactive invites and expired sessions are rejected', async () => {
   const { host, join, path, hostCookie } = await open()
   const now = Date.now()

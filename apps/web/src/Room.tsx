@@ -228,16 +228,13 @@ function Reactions({
   disabled,
 }: Controls & { reaction: Reaction | undefined }) {
   const [muted, setMuted] = useState(false)
-  const [visible, setVisible] = useState<Reaction>()
+  const [dismissed, setDismissed] = useState<Reaction>()
+  const visible = muted || reaction === dismissed ? undefined : reaction
   useEffect(() => {
-    if (!reaction || muted) {
-      setVisible(undefined)
-      return
-    }
-    setVisible(reaction)
-    const timer = window.setTimeout(() => setVisible(undefined), 2400)
+    if (!visible) return
+    const timer = window.setTimeout(() => setDismissed(visible), 2400)
     return () => window.clearTimeout(timer)
-  }, [reaction, muted])
+  }, [visible])
   const labels = ['Applaud', 'Celebrate', 'Surprised', 'Good hand']
   return (
     <div className="reactions">
@@ -259,7 +256,13 @@ function Reactions({
             {icon}
           </button>
         ))}
-        <button aria-pressed={muted} onClick={() => setMuted(!muted)}>
+        <button
+          aria-pressed={muted}
+          onClick={() => {
+            setDismissed(reaction)
+            setMuted(!muted)
+          }}
+        >
           {muted ? 'Unmute' : 'Mute'} reactions
         </button>
       </div>

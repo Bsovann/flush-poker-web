@@ -1,6 +1,13 @@
 import type { WebSocket } from '@fastify/websocket'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
-import { createSchema, entrySchema, errorSchema, joinSchema, requestSchema } from '@flush/protocol'
+import {
+  ackSchema,
+  createSchema,
+  entrySchema,
+  errorSchema,
+  joinSchema,
+  requestFrameSchema,
+} from '@flush/protocol'
 import { Table } from './table.ts'
 import { TableStore } from './table-store.ts'
 
@@ -44,7 +51,13 @@ export async function roomRoutes(
   const sweep = setInterval(() => {
     for (const table of tables.values()) {
       if (table.expired) tables.delete(table.id)
-      else table.expireInvite()
+      else {
+        try {
+          table.expireInvite()
+        } catch (err) {
+          app.log.error({ err }, 'Could not persist invite expiration')
+        }
+      }
       for (const socket of table.connections()) {
         if (table.expired) socket.close(4401, 'Table expired')
         else if (awaitingPong.has(socket)) socket.terminate()
@@ -54,7 +67,11 @@ export async function roomRoutes(
         }
       }
     }
-    store.removeExpired()
+    try {
+      store.removeExpired()
+    } catch (err) {
+      app.log.error({ err }, 'Could not delete expired rooms')
+    }
   }, 30000)
   sweep.unref()
   app.addHook('onClose', async () => {
@@ -116,18 +133,23 @@ export async function roomRoutes(
         } catch {
           input = null
         }
-        const parsed = requestSchema.safeParse(input)
+        const parsed = requestFrameSchema.safeParse(input)
+        if (!parsed.success) return socket.send(JSON.stringify(error('Invalid table message.')))
+        const frame = parsed.data
+        const command = 'request' in frame ? frame.request : frame
+        let problem: string | undefined
         try {
           table.expireTurn()
-          const problem = parsed.success
-            ? table.handle(member, parsed.data)
-            : 'Invalid table message.'
-          if (problem) socket.send(JSON.stringify(error(problem)))
-          else if (parsed.success && parsed.data.type !== 'react') table.publish()
+          problem = table.handle(member, command)
+          if (!problem && command.type !== 'react') table.publish()
         } catch (err) {
           app.log.error({ err }, 'Could not process the table update')
-          socket.send(JSON.stringify(error('The table could not save the update. Try again.')))
+          problem = 'The table could not save the update. Try again.'
         }
+        if ('requestId' in frame) {
+          const ack = ackSchema.parse({ type: 'ack', requestId: frame.requestId, error: problem })
+          socket.send(JSON.stringify(ack))
+        } else if (problem) socket.send(JSON.stringify(error(problem)))
       })
       table.expireTurn()
       table.publish()

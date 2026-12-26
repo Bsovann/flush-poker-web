@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium, type Page } from 'playwright'
-import { snapshotSchema } from '@flush/protocol'
+import { ackSchema, snapshotSchema } from '@flush/protocol'
 
 const lobby = 'http://127.0.0.1:5173/'
 
@@ -10,11 +10,43 @@ function observe(page: Page) {
   const frames: string[] = []
   page.on('websocket', (socket) => {
     if (socket.url().endsWith('/live')) {
-      socket.on('framereceived', ({ payload }) => frames.push(payload.toString()))
+      socket.on('framereceived', ({ payload }) => {
+        const raw = payload.toString()
+        if (!ackSchema.safeParse(JSON.parse(raw)).success) frames.push(raw)
+      })
     }
   })
   return frames
 }
+
+test('a snapshot and an unrelated acknowledgement cannot unlock a pending request', async (t) => {
+  const executablePath = process.env.CHROMIUM_PATH
+  const browser = await chromium.launch(executablePath ? { executablePath } : {})
+  t.after(() => browser.close())
+  const page = await browser.newPage()
+  page.setDefaultTimeout(8000)
+  let release: (() => void) | undefined
+  await page.routeWebSocket('**/live', (socket) => {
+    const server = socket.connectToServer()
+    server.onMessage((raw) => {
+      const result = ackSchema.safeParse(JSON.parse(raw.toString()))
+      if (!result.success) return socket.send(raw)
+      release = () => socket.send(raw)
+      socket.send(JSON.stringify({ type: 'ack', requestId: result.data.requestId + 1 }))
+    })
+  })
+  await page.goto(lobby)
+  await page.getByLabel('Your name').fill('Alex')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Sit out next hand' }).click()
+  const resume = page.getByRole('button', { name: 'Play next hand' })
+  await resume.waitFor()
+  assert(release)
+  assert(await resume.isDisabled())
+  release()
+  await resume.click()
+  await page.getByRole('button', { name: 'Sit out next hand' }).waitFor()
+})
 
 test('private browser game survives a refresh and deals again', async (t) => {
   const executablePath = process.env.CHROMIUM_PATH
@@ -114,7 +146,13 @@ test('six browser profiles fill a table and finish two hands', async (t) => {
       await host.getByRole('button', { name: 'Mute reactions' }).click()
       await pages[1]!.getByRole('button', { name: 'Applaud' }).click()
       await pages[2]!.getByText('Sam 👏', { exact: true }).waitFor()
-      assert.equal(await host.getByText('Sam 👏', { exact: true }).count(), 0)
+      const applause = host.getByText('Sam 👏', { exact: true })
+      assert.equal(await applause.count(), 0)
+      await host.getByRole('button', { name: 'Unmute reactions' }).click()
+      await host.getByRole('button', { name: 'Mute reactions', exact: true }).waitFor()
+      assert.equal(await applause.count(), 0)
+      await pages[2]!.getByRole('button', { name: 'Celebrate' }).click()
+      await host.getByText('Lee 🎉', { exact: true }).waitFor()
     }
     for (let folds = 0; folds < 5; folds++) {
       const view = latest()!
