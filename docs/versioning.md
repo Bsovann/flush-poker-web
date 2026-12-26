@@ -23,7 +23,19 @@ bug_fixes:
   - (poker) Return the uncalled portion of an all-in bet before splitting the pot.
 ```
 
-Include a fragment with each user-visible change. Internal refactors, tests and documentation alone can skip it. Run `npm run release:preview` from the root to validate all fragments and see the proposed version without changing files. CI runs this check on pushes and pull requests. It rejects unknown categories, empty fragments, unchanged placeholders, inconsistent versions and stale Markdown.
+Include a new fragment for each user-visible change. The PR check compares the [commit subjects and PR title](../AGENTS.md#commits-and-pull-requests) with the following minimum impact. The highest requirement across the whole PR wins.
+
+| Signal                                                                        | Required category         |
+| ----------------------------------------------------------------------------- | ------------------------- |
+| `!` in the header or a `BREAKING CHANGE:` or `BREAKING-CHANGE:` commit footer | `major_changes`           |
+| `feat`                                                                        | `minor_changes` or higher |
+| `fix`, `perf` or `revert`                                                     | `bug_fixes` or higher     |
+
+Changes in app or package `src/`, app `public/` or app `index.html` also need a fragment. For a behavior-preserving refactor, use a `refactor` PR title and explain why behavior is unchanged. This exception cannot override the table above. Internal-only test, CI and documentation changes can omit a fragment.
+
+Only direct `.yml` or `.yaml` files newly added in `changelog/fragment/` since the common ancestor count. Keep existing fragments intact. The template never counts. The release workflow owns the two generated histories and all product versions.
+
+Run `npm run release:preview` from the root to validate all fragments and see the proposed version without changing files. CI runs this check on pushes and pull requests. It rejects unknown categories, empty fragments, unchanged placeholders, inconsistent versions and stale Markdown.
 
 ## Cut a release
 
