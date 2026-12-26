@@ -1,52 +1,23 @@
 import { readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { format, resolveConfig } from 'prettier'
-import { parse, stringify } from 'yaml'
-import { z } from 'zod'
+import { stringify } from 'yaml'
+import {
+  categories,
+  impact,
+  parseFragment,
+  readHistory,
+  type Changes,
+  type Release,
+} from './changelog.ts'
 
 const historyFile = 'changelog/changelog.yml'
 const markdownFile = 'changelog/changelog.md'
 const fragmentsDir = 'changelog/fragment'
 const lockFile = 'package-lock.json'
-const categories = ['major_changes', 'minor_changes', 'bug_fixes'] as const
 const headings = ['Breaking changes', 'New features', 'Bug fixes']
 
-const notes = z
-  .array(
-    z
-      .string()
-      .trim()
-      .min(1)
-      .refine(
-        (note) => note !== '(component) change detail.',
-        'Replace the template text with a real change',
-      ),
-  )
-  .optional()
-const changes = z.strictObject({ major_changes: notes, minor_changes: notes, bug_fixes: notes })
-type Changes = z.infer<typeof changes>
-const hasNotes = (entry: Changes) => categories.some((key) => entry[key]?.length)
-const fragment = changes.refine(hasNotes, 'Include at least one change')
-const release = z
-  .strictObject({
-    Version: z.string().regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/),
-    'Release Date': z.iso.date(),
-    ...changes.shape,
-  })
-  .refine(hasNotes, 'Empty release')
-type Release = z.infer<typeof release>
-
-function readYaml<T>(file: string, schema: z.ZodType<T>): T {
-  // The original template closes with a second YAML document marker.
-  const input = readFileSync(file, 'utf8').replace(/\r?\n---\s*$/, '')
-  try {
-    return schema.parse(parse(input, { maxAliasCount: 0 }))
-  } catch (error) {
-    throw new Error(`${file}: ${error}`)
-  }
-}
-
 function increment(version: string, entry: Changes) {
-  const level = categories.findIndex((key) => entry[key]?.length)
+  const level = categories.length - impact(entry)
   return version
     .split('.')
     .map((part, index) => {
@@ -107,7 +78,7 @@ async function main(args: string[]) {
     throw new Error('Usage: node scripts/release.ts [--write]')
   }
   const write = args.includes('--write')
-  const { releases } = readYaml(historyFile, z.strictObject({ releases: z.array(release) }))
+  const { releases } = readHistory(historyFile)
   const current = releases[0]?.Version ?? '0.0.0'
   const { versions, files } = manifests(current)
   for (const [index, entry] of releases.entries()) {
@@ -131,7 +102,7 @@ async function main(args: string[]) {
     return
   }
 
-  const entries = pending.map((path) => readYaml(path, fragment))
+  const entries = pending.map((path) => parseFragment(path))
   const combined: Changes = {}
   for (const key of categories) {
     const items = entries.flatMap((entry) => entry[key] ?? [])

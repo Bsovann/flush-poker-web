@@ -1,19 +1,41 @@
 name: Verify
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
 
 permissions:
   contents: read
 
 jobs:
   verify:
+    name: ${{ github.event_name == 'pull_request' && 'Pull request checks' || 'Push checks' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - name: Check branch commits and release notes before review
+        if: >-
+          github.event_name == 'push' && github.ref_type == 'branch' &&
+          github.ref_name != github.event.repository.default_branch && !github.event.deleted
+        env:
+          PR_BASE: refs/remotes/origin/${{ github.event.repository.default_branch }}
+          PR_HEAD: ${{ github.sha }}
+        run: npm run pr:check
+      - name: Check title, commits and release notes
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: npm run pr:check
       - run: npm run verify
       - name: Check the development servers
         run: |

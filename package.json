@@ -21,6 +21,7 @@
     "build": "npm run build -w @flush/server && npm run build -w @flush/web",
     "release:preview": "node scripts/release.ts",
     "release": "node scripts/release.ts --write",
+    "pr:check": "node scripts/check-pr.ts",
     "verify": "npm run release:preview && npm run lint && npm run format:check && npm run typecheck && npm test && npm run build"
   },
   "devDependencies": {

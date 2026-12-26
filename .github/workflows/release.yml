@@ -26,6 +26,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -u -- package.json package-lock.json 'apps/*/package.json' 'packages/*/package.json' changelog
-          git commit -m "Release $tag"
+          git -c core.hooksPath=.githooks commit -m "Release: Publish $tag"
           git tag -a "$tag" -m "Flush Poker Web $tag"
           git push --atomic origin "HEAD:$GITHUB_REF" "refs/tags/$tag"

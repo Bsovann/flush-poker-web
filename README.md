@@ -2,6 +2,8 @@
 
 A private, play-money Texas Hold’em project for friends and family. Phase 1 adds a tested 2–6 seat engine. The browser has a welcome screen and a health check. Online play is planned for Phase 2.
 
+Developers and AI assistants should start with [AGENTS.md](AGENTS.md) for the contribution procedure, commit format and pre-review checks.
+
 ## Start locally
 
 Install **Node.js 24 LTS** with npm. With nvm, run `nvm install` in the project root to select the version in `.nvmrc`. Check that `node --version` prints `v24.x.x`. Run all commands from this directory. No database, secrets or environment file are needed.
@@ -27,6 +29,14 @@ npm run verify
 ```
 
 `npm run verify` checks the release preview, lint, formatting, types, tests and both builds. Use `npm run format` to apply Prettier. The build writes `apps/web/dist` and `apps/server/dist`. For the manual smoke check, start development as above, open the welcome page and check the HTTP response with `curl -i http://127.0.0.1:3000/health`. Stop both listeners afterwards.
+
+## Before opening a pull request
+
+Run `npm run verify` and follow the [branch and title check](AGENTS.md#before-requesting-review). For immediate commit feedback, enable the [commit message hook](.githooks/commit-msg) once per clone with `git config --local core.hooksPath .githooks`. If you already use custom hooks, integrate this check into your existing hook instead of replacing it.
+
+**Push checks** compare topic branches with the default branch before a PR exists. **Pull request checks** run on PR creation, updates, title edits, reopening and marking ready. They check the actual target branch, commits and PR title, validate newly added fragments, then run verification and the server smoke test. Both jobs run independently of the local hook.
+
+To enforce this on GitHub, require pull requests and the **Pull request checks** status in the default branch ruleset once the job has run. Keep an authorized path for the [release workflow](.github/workflows/release.yml) to push its release commit and tag. Review changes to workflows, hooks and policy scripts carefully because they control future checks.
 
 ## Changes and releases
 
