@@ -1,17 +1,60 @@
 name: Release
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [master]
+    types: [closed]
 
-concurrency: release
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
+  approval:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'rc/')
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      approved: ${{ steps.reviews.outputs.approved }}
+    steps:
+      - name: Check for an approval in effect at merge
+        id: reviews
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          MERGED_AT: ${{ github.event.pull_request.merged_at }}
+        shell: bash
+        run: |
+          # GitHub returns reviews in chronological order. Comments do not change a vote.
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/reviews" |
+            jq -r --arg merged "$MERGED_AT" '
+              reduce .[][] as $r ({};
+                if $r.user.id and $r.submitted_at and $r.submitted_at <= $merged and
+                  ($r.state == "APPROVED" or $r.state == "CHANGES_REQUESTED" or $r.state == "DISMISSED")
+                then .[$r.user.id | tostring] = $r.state
+                else . end
+              ) | any(.[]; . == "APPROVED") | "approved=\(.)"
+            ' >> "$GITHUB_OUTPUT"
+
   release:
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    needs: approval
+    # The approval job is skipped for manual dispatches.
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      !cancelled() &&
+      (github.event_name == 'workflow_dispatch' ||
+       (needs.approval.result == 'success' && needs.approval.outputs.approved == 'true'))
+    concurrency: release
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v6
         with:

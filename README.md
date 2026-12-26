@@ -25,7 +25,7 @@ Press **Ctrl+C** in the terminal to stop both servers. Restart after server chan
 
 ## Verify a fresh checkout
 
-The [push and pull request workflow](.github/workflows/verify.yml) runs these commands on Node 24.
+The [push and pull request workflow](.github/workflows/verify.yml) runs these commands on Node 24. The release review tests use Bash and jq on the CI runner and skip locally if those tools are missing.
 
 ```sh
 npm ci
@@ -46,7 +46,7 @@ To enforce this on GitHub, require pull requests and the **Pull request checks**
 
 Copy the [change template](changelog/fragment/00000-template.yml) to a uniquely named YAML file in the same folder. Keep only the relevant entries and run `npm run release:preview` to see the proposed version and notes. Commit the fragment with the change.
 
-When ready, run **Actions → Release → Run workflow** on the default branch. It calculates the version, updates the [changelog](changelog/changelog.md), verifies the result and tags the release. See the [versioning policy](docs/versioning.md) for examples and local use.
+Merging an approved pull request from an `rc/*` branch in this repository into `master` starts **Actions → Release** automatically. The workflow calculates the version, updates the [changelog](changelog/changelog.md), verifies the result and tags the release. Manual runs remain available on the default branch. See the [versioning policy](docs/versioning.md) for examples and local use.
 
 ## Project guide
 
