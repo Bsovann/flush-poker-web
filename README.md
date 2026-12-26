@@ -1,6 +1,6 @@
 # Flush Poker Web
 
-A private, play-money Texas Hold’em project for friends and family. Phase 0 provides a welcome screen, a health endpoint and reviewed examples for a future rules engine. There are no playable tables yet.
+A private, play-money Texas Hold’em project for friends and family. Phase 1 adds a tested 2–6 seat engine. The browser has a welcome screen and a health check. Online play is planned for Phase 2.
 
 ## Start locally
 
@@ -10,6 +10,8 @@ Install **Node.js 24 LTS** with npm. With nvm, run `nvm install` in the project 
 npm ci
 npm run dev
 ```
+
+To follow a complete heads-up deal without starting the servers, run `npm run demo:hand` after installation. See the [Phase 1 engine guide](PHASE-1.md) for the API, tests and scope.
 
 Open [Flush Poker](http://127.0.0.1:5173/) and look for “Server online”. The welcome page checks the server once on load. Refresh to retry. The [Fastify health endpoint](http://127.0.0.1:3000/health) should return HTTP 200 with `{"version":1,"status":"ok"}`. Vite proxies [the web origin's health path](http://127.0.0.1:5173/health) to the same handler.
 
@@ -34,6 +36,6 @@ Use `npm run format` to apply Prettier. The build writes `apps/web/dist` and `ap
 
 - [Phase 0 checklist and verification](PHASE-0.md) and [migration plan](docs/migration-plan.md)
 - [Architecture and implementation decisions](docs/architecture.md)
-- [Proposed house rules](docs/house-rules.md) and [phone layouts](docs/phone-layout.md)
+- [House rules](docs/house-rules.md) and [phone layouts](docs/phone-layout.md)
 - [Android review and asset inventory](docs/android-review.md) for the [original project at 816264d](https://github.com/Bsovann/flush-poker-android/tree/816264dd7397fa21a85d3d0860c3eb06bcc98922)
 - [Regression data](tests/fixtures/) and [fixture checks](tests/fixtures.test.ts)

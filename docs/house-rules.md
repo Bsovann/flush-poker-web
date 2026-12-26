@@ -1,6 +1,6 @@
-# Proposed house rules
+# House rules
 
-Private no-limit Texas Hold’em for **2–6 players**. Each player starts with **2,000 play chips**. Blinds stay at **10/20**. Chips have no cash value. There are no antes or fees. These are decisions for future implementation.
+Private no-limit Texas Hold’em for **2–6 players**. Each player starts with **2,000 play chips**. Blinds stay at **10/20**. Chips have no cash value. There are no antes or fees. Phase 1 implements the hand rules in memory. The server will manage seats and connections in later phases.
 
 ## Starting a hand
 
@@ -13,14 +13,14 @@ Private no-limit Texas Hold’em for **2–6 players**. Each player starts with 
 
 - Act clockwise, skipping folded and all-in seats. Check when nothing is owed. Otherwise call the difference up to the remaining stack or fold. A blind counts toward the call. If everyone just calls, the big blind can check or raise. Reject an out-of-turn or invalid move without changing chips, turn or state version.
 - Use whole chips. **Raise to** means the player's total commitment on this street. The minimum opening bet is 20. A full raise must increase the highest bet by at least the last full bet or raise increment. Preflop, a raise from 20 to 60 makes the next minimum 100. There is no raise count limit.
-- A short stack may post a partial blind or go all-in below the minimum. A short big blind leaves the nominal preflop bring-in at 20 when two other seats can still bet. A short raise leaves the full raise increment unchanged. Players yet to act retain their raise option. A prior actor can raise again once the total increase since their action reaches a full increment. For example, after a bet of 100, an all-in to 140 alone does not reopen betting for the bettor. Further short all-ins to 200 in total would reopen it, with the next full raise to at least 300, provided an opponent can respond.
+- A short stack may post a partial blind or go all-in below the minimum. A short big blind leaves the nominal preflop bring-in at 20 when two other seats can still bet. A short raise leaves the full raise increment unchanged. After a short opening all-in to 8, the next full raise is to at least 28. Players yet to act retain their raise option. A prior actor can raise again once the total increase since their action reaches a full increment. For example, after a bet of 100, an all-in to 140 alone does not reopen betting for the bettor. Further short all-ins to 200 in total would reopen it, with the next full raise to at least 300, provided an opponent can respond.
 - Close the round when everyone still able to act has had a turn and matched the high bet. If no further betting is possible, finish any outstanding call or fold decision, then run out the board. If only one player remains, award the pot immediately and keep their cards private.
 
 ## Payouts
 
 1. Return any uncalled excess. Build pots in layers at each distinct contribution level. Folded chips stay in the pots. Only live hands that contributed to a layer can win it. With 50, 100 and 200 committed, return 100 to the deepest stack, contest 150 among all three and 100 between the two deeper stacks.
 2. At showdown reveal the live hands. Compare each player's best five of seven, using zero, one or both hole cards. From strongest to weakest the categories are straight flush, four of a kind, full house, flush, straight, three of a kind, two pair, pair and high card. A royal flush is the highest straight flush. A–2–3–4–5 is five-high. Compare made ranks and remaining kickers in order, ignoring suits and unused cards.
-3. Split each pot equally among its tied winners. Give leftover single chips to tied winners clockwise starting left of the button, one per winner until exhausted. For example, a 101-chip pot shared by two pays 51 to the first such winner and 50 to the other. Awards plus refunds must equal contributions.
+3. Combine adjacent layers with identical eligible seats before distributing odd chips. Split each pot equally among its tied winners. Give leftover single chips to tied winners clockwise starting left of the button, one per winner until exhausted. For example, a 101-chip pot shared by two pays 51 to the first such winner and 50 to the other. Awards plus refunds must equal contributions.
 
 ## Interruptions and rebuys
 
