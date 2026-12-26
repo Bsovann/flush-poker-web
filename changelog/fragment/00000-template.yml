@@ -1,0 +1,8 @@
+# Copy this file to a unique .yml file. Keep only the sections you need.
+# Replace each example with a specific change. Quote entries containing a colon.
+major_changes:
+  - (component) change detail.
+minor_changes:
+  - (component) change detail.
+bug_fixes:
+  - (component) change detail.

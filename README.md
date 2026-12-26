@@ -23,14 +23,16 @@ The [push and pull request workflow](.github/workflows/verify.yml) runs these co
 
 ```sh
 npm ci
-npm run lint
-npm run format:check
-npm run typecheck
-npm test
-npm run build
+npm run verify
 ```
 
-Use `npm run format` to apply Prettier. The build writes `apps/web/dist` and `apps/server/dist`. For the manual smoke check, start development as above, open the welcome page and check the HTTP response with `curl -i http://127.0.0.1:3000/health`. Stop both listeners afterwards.
+`npm run verify` checks the release preview, lint, formatting, types, tests and both builds. Use `npm run format` to apply Prettier. The build writes `apps/web/dist` and `apps/server/dist`. For the manual smoke check, start development as above, open the welcome page and check the HTTP response with `curl -i http://127.0.0.1:3000/health`. Stop both listeners afterwards.
+
+## Changes and releases
+
+Copy the [change template](changelog/fragment/00000-template.yml) to a uniquely named YAML file in the same folder. Keep only the relevant entries and run `npm run release:preview` to see the proposed version and notes. Commit the fragment with the change.
+
+When ready, run **Actions → Release → Run workflow** on the default branch. It calculates the version, updates the [changelog](changelog/changelog.md), verifies the result and tags the release. See the [versioning policy](docs/versioning.md) for examples and local use.
 
 ## Project guide
 
