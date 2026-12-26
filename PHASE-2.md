@@ -1,5 +1,7 @@
 # Phase 2 · Private heads-up tables
 
+The sections below describe the original prototype. See [Phase 3](PHASE-3.md) for the current room behavior and storage.
+
 ## Play a hand
 
 1. With Node 24, run `npm ci` followed by `npm run dev` at the repository root. Open http://127.0.0.1:5173/ and create a table with a display name.

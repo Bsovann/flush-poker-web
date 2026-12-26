@@ -39,7 +39,7 @@ function Help() {
       <dialog ref={dialog} aria-labelledby="guide">
         <h2 id="guide">How to play</h2>
         <p>
-          <b>Invite one friend.</b> Create a table and share the link. Your friend joins from a
+          <b>Invite friends.</b> Create a table and share the link. Each friend joins from a
           different browser or device. The host deals each hand.
         </p>
         <p>
@@ -55,8 +55,8 @@ function Help() {
           the pot. If someone folds, the other player wins immediately.
         </p>
         <p>
-          Refresh in the same browser to return. Tables last up to six hours and clear when the
-          server restarts. Chips have no cash value.
+          Refresh in the same browser to return. Tables last up to six hours. Each turn has a
+          30-second clock. Chips have no cash value.
         </p>
         <button className="primary" onClick={() => dialog.current?.close()}>
           Got it
@@ -177,7 +177,7 @@ function Lobby() {
         <form className="panel" onSubmit={enter}>
           <h2>{invited ? 'You’re invited' : 'Take a seat'}</h2>
           {invited ? (
-            <p>Join a private heads-up table.</p>
+            <p>Join a private poker table.</p>
           ) : (
             <div className="tabs">
               {[false, true].map((join) => (

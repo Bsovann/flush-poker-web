@@ -1,0 +1,4 @@
+bug_fixes:
+  - (server) Keep tables online and retry cleanup after a temporary database failure.
+  - (table) Keep controls locked until the server answers the pending request.
+  - (table) Discard reactions received while muted so they stay hidden after unmuting.

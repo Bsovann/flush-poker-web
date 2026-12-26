@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { responseSchema, type Snapshot, type TableRequest } from '@flush/protocol'
+import { responseSchema, type Snapshot, type TableRequest, type Reaction } from '@flush/protocol'
 
 export function useTable(room: string) {
   const [state, setState] = useState<Snapshot>()
@@ -7,9 +7,12 @@ export function useTable(room: string) {
     'connecting',
   )
   const [error, setError] = useState('')
+  const [reaction, setReaction] = useState<Reaction>()
+  const [receivedAt, setReceivedAt] = useState(0)
   const [busy, setBusy] = useState(false)
   const active = useRef<WebSocket | null>(null)
-  const pending = useRef<TableRequest | null>(null)
+  const sequence = useRef(0)
+  const pending = useRef<number | null>(null)
 
   useEffect(() => {
     let delay = 500
@@ -28,22 +31,18 @@ export function useTable(room: string) {
           return
         }
         const message = parsed.data
-        if (message.type === 'error') {
-          pending.current = null
-          setBusy(false)
-          setError(message.message)
+        if (message.type === 'reaction') {
+          setReaction(message)
           return
         }
-        const sent = pending.current
-        if (
-          !sent ||
-          sent.type !== 'play' ||
-          sent.hand !== message.hand ||
-          sent.command.version !== message.revision
-        ) {
+        if (message.type === 'ack' || message.type === 'error') {
+          if (message.type === 'ack' && message.requestId !== pending.current) return
           pending.current = null
           setBusy(false)
+          setError(message.type === 'error' ? message.message : (message.error ?? ''))
+          return
         }
+        setReceivedAt(performance.now())
         setState(message)
         setStatus('online')
         delay = 500
@@ -80,10 +79,11 @@ export function useTable(room: string) {
   function send(request: TableRequest) {
     if (pending.current || status !== 'online' || active.current?.readyState !== WebSocket.OPEN)
       return
-    pending.current = request
+    const requestId = ++sequence.current
+    pending.current = requestId
     setError('')
     setBusy(true)
-    active.current.send(JSON.stringify(request))
+    active.current.send(JSON.stringify({ requestId, request }))
   }
-  return { state, status, error, send, disabled: status !== 'online' || busy }
+  return { state, status, error, send, reaction, receivedAt, disabled: status !== 'online' || busy }
 }

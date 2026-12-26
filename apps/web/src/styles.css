@@ -735,3 +735,92 @@ dialog .primary {
     align-items: center;
   }
 }
+
+.opponents {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-inline: 0.25rem;
+}
+.opponents.multi .seat {
+  flex-direction: column;
+  padding: 0.5rem 0.65rem;
+  gap: 0.4rem;
+  justify-content: start;
+  width: clamp(6.3rem, 21%, 9rem);
+}
+.opponents.multi .player {
+  min-width: 0;
+  text-align: center;
+  font-size: 0.78rem;
+}
+.opponents.multi .player strong {
+  font-size: 0.88rem;
+}
+.opponents.multi .hole {
+  --card: 30px;
+}
+.actions {
+  min-height: 0;
+}
+.room-options {
+  width: min(100%, 520px);
+}
+.table-settings {
+  text-align: left;
+}
+.table-settings summary {
+  cursor: pointer;
+  padding: 0.75rem 0;
+}
+.settings-grid {
+  display: grid;
+  gap: 0.7rem;
+}
+.room-options .settings-grid button,
+.reaction-buttons button {
+  border: 1px solid #a8c6b480;
+}
+.waiting .settings-grid button:not(.primary) {
+  border: 1px solid #c8cdbc;
+  margin: 0;
+}
+.reaction-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+}
+.reaction-buttons button {
+  min-width: 44px;
+  padding: 0.45rem 0.6rem;
+}
+.reaction-display {
+  min-height: 1.6rem;
+  overflow-wrap: anywhere;
+}
+.reaction-display span {
+  display: inline-block;
+  animation: reveal 0.2s ease-out;
+}
+.board .card:not(.blank) {
+  animation: reveal 0.2s ease-out;
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reaction-display span,
+  .board .card {
+    animation: none !important;
+  }
+}

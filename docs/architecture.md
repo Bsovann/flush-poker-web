@@ -19,13 +19,13 @@ The development script starts Fastify first, then Vite with a same-origin proxy 
 
 One authoritative server gives each table a single order for actions and deadlines. Two tabs can race a timeout or resend a call, so the engine checks versions and keeps an action receipt to prevent a second debit. A private game night needs no cross-server coordination. Revisit partitioning only when measured load justifies it.
 
-Keep a deterministic rules engine separate from transport and storage. Give it explicit state, cards and actions so tests can reproduce a hand without screens, network calls, timers or a database. The server dealer provides secure random indices. The engine reports legal moves, limits and results. Deadline scheduling is future server work. This also lets future practice play use the same rules.
+Keep a deterministic rules engine separate from transport and storage. Give it explicit state, cards and actions so tests can reproduce a hand without screens, network calls, timers or a database. The server dealer provides secure random indices. The engine reports legal moves, limits and results. The room service sets a 30-second deadline for each turn and uses the engine to resolve timeouts. This also lets future practice play use the same rules.
 
 A host can invite players and start hands. Only the server may map an authenticated session to a seat, authorize table access and apply a move. Display names and client-supplied seat IDs cannot prove ownership. A host leaving must not stop a hand.
 
 For each recipient, build a new view containing the public board, stacks, pot, turn, permitted actions and that seat's own cards. Opponents' cards stay private until a permitted showdown. Never send the deck, session secrets or the full state for client-side filtering. Reconnects require the same authorization and a fresh view. Keep private fields out of logs and public replays.
 
-The [Phase 2 room service](../PHASE-2.md) keeps sessions and hands in memory in one server process. Durable storage and turn timers are future work.
+The [room service](../PHASE-3.md) commits room and hand snapshots, including deadlines and action receipts, to SQLite before publishing. It restores unexpired tables on startup and handles one writer per table within a single server process.
 
 ## How to read the fixtures
 

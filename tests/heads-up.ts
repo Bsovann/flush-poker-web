@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium, type Page } from 'playwright'
-import { snapshotSchema } from '@flush/protocol'
+import { ackSchema, snapshotSchema } from '@flush/protocol'
 
 const lobby = 'http://127.0.0.1:5173/'
 
@@ -10,11 +10,43 @@ function observe(page: Page) {
   const frames: string[] = []
   page.on('websocket', (socket) => {
     if (socket.url().endsWith('/live')) {
-      socket.on('framereceived', ({ payload }) => frames.push(payload.toString()))
+      socket.on('framereceived', ({ payload }) => {
+        const raw = payload.toString()
+        if (!ackSchema.safeParse(JSON.parse(raw)).success) frames.push(raw)
+      })
     }
   })
   return frames
 }
+
+test('a snapshot and an unrelated acknowledgement cannot unlock a pending request', async (t) => {
+  const executablePath = process.env.CHROMIUM_PATH
+  const browser = await chromium.launch(executablePath ? { executablePath } : {})
+  t.after(() => browser.close())
+  const page = await browser.newPage()
+  page.setDefaultTimeout(8000)
+  let release: (() => void) | undefined
+  await page.routeWebSocket('**/live', (socket) => {
+    const server = socket.connectToServer()
+    server.onMessage((raw) => {
+      const result = ackSchema.safeParse(JSON.parse(raw.toString()))
+      if (!result.success) return socket.send(raw)
+      release = () => socket.send(raw)
+      socket.send(JSON.stringify({ type: 'ack', requestId: result.data.requestId + 1 }))
+    })
+  })
+  await page.goto(lobby)
+  await page.getByLabel('Your name').fill('Alex')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Sit out next hand' }).click()
+  const resume = page.getByRole('button', { name: 'Play next hand' })
+  await resume.waitFor()
+  assert(release)
+  assert(await resume.isDisabled())
+  release()
+  await resume.click()
+  await page.getByRole('button', { name: 'Sit out next hand' }).waitFor()
+})
 
 test('private browser game survives a refresh and deals again', async (t) => {
   const executablePath = process.env.CHROMIUM_PATH
@@ -78,5 +110,66 @@ test('private browser game survives a refresh and deals again', async (t) => {
       assert.equal(Boolean(opponent.hole), showdown)
       if (frame.hand === 2) assert.notEqual(frame.button, before.button)
     }
+  }
+})
+
+test('six browser profiles fill a table and finish two hands', async (t) => {
+  const executablePath = process.env.CHROMIUM_PATH
+  const browser = await chromium.launch(executablePath ? { executablePath } : {})
+  t.after(() => browser.close())
+  const host = await browser.newPage({ viewport: { width: 360, height: 760 } })
+  const frames = observe(host)
+  await host.goto(lobby)
+  await host.getByLabel('Your name').fill('Alex')
+  await host.keyboard.press('Enter')
+  const link = await host.getByLabel('Invite link').inputValue()
+  const pages = [host]
+  for (const name of ['Sam', 'Lee', 'Jo', 'Dana', 'Avery']) {
+    const guest = await browser.newPage()
+    observe(guest)
+    await guest.goto(link)
+    await guest.getByLabel('Your name').fill(name)
+    await guest.getByRole('button', { name: 'Join table' }).click()
+    await guest.getByText('Connected', { exact: true }).waitFor()
+    pages.push(guest)
+  }
+
+  function latest() {
+    return frames
+      .map((raw) => snapshotSchema.safeParse(JSON.parse(raw)))
+      .findLast((result) => result.success)?.data
+  }
+  for (const number of [1, 2]) {
+    await host.getByRole('button', { name: number === 1 ? 'Start hand' : 'Deal next hand' }).click()
+    await host.getByText(new RegExp('Hand ' + number + ' · preflop', 'i')).waitFor()
+    if (number === 1) {
+      await host.getByRole('button', { name: 'Mute reactions' }).click()
+      await pages[1]!.getByRole('button', { name: 'Applaud' }).click()
+      await pages[2]!.getByText('Sam 👏', { exact: true }).waitFor()
+      const applause = host.getByText('Sam 👏', { exact: true })
+      assert.equal(await applause.count(), 0)
+      await host.getByRole('button', { name: 'Unmute reactions' }).click()
+      await host.getByRole('button', { name: 'Mute reactions', exact: true }).waitFor()
+      assert.equal(await applause.count(), 0)
+      await pages[2]!.getByRole('button', { name: 'Celebrate' }).click()
+      await host.getByText('Lee 🎉', { exact: true }).waitFor()
+    }
+    for (let folds = 0; folds < 5; folds++) {
+      const view = latest()!
+      assert.equal(view.players.length, 6)
+      const actor = view.players.findIndex((p) => p.id === view.turn)
+      await pages[actor]!.getByRole('button', { name: 'Fold', exact: true }).click()
+      const until = Date.now() + 4000
+      while (latest()?.revision === view.revision && Date.now() < until) {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      }
+      assert.notEqual(latest()?.revision, view.revision)
+    }
+    await host.getByText(new RegExp('Hand ' + number + ' · complete', 'i')).waitFor()
+    assert.equal(
+      latest()?.players.reduce((total, p) => total + p.stack, 0),
+      12000,
+    )
+    assert(await host.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }
 })

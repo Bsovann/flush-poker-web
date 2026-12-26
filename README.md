@@ -1,6 +1,6 @@
 # Flush Poker Web
 
-A private, play-money Texas Hold’em project for friends and family. Phase 2 lets two people play heads-up in separate browsers with private cards, live betting and seat recovery.
+A private, play-money Texas Hold’em project for friends and family. Phase 3 supports private tables for two to six players with live betting, reactions and recovery after a server restart.
 
 Developers and AI assistants should start with [AGENTS.md](AGENTS.md) for the contribution procedure, commit format and pre-review checks.
 
@@ -15,9 +15,11 @@ npm run dev
 
 To follow a complete heads-up deal without starting the servers, run `npm run demo:hand` after installation. See the [Phase 1 engine guide](PHASE-1.md) for the API, tests and scope.
 
-Open [Flush Poker](http://127.0.0.1:5173/), create a table and share its invite link with another browser profile. Once both players are connected, the host can start the hand. Rooms live in memory and clear on restart. See [Phase 2](PHASE-2.md) for connecting across networks via HTTPS and verifying a complete game.
+Open [Flush Poker](http://127.0.0.1:5173/), create a table and share its invite link with another browser profile. Once at least two players are connected and ready, the host can start the hand. See [Phase 3](PHASE-3.md) for turn timers, SQLite storage and the six-browser check.
 
 The [Fastify health endpoint](http://127.0.0.1:3000/health) should return HTTP 200 with `{"version":1,"status":"ok"}`. Vite proxies [the web origin's health path](http://127.0.0.1:5173/health) to the same handler.
+
+Closing a browser or losing a connection can produce a single `Table WebSocket client disconnected` notice per affected connection in development. If this happens during play, check that the table returns to **Connected**. Vite still reports failed connection attempts and backend errors separately.
 
 Press **Ctrl+C** in the terminal to stop both servers. Restart after server changes. Vite reloads browser changes. If startup fails because a port is in use, free port 3000 or 5173 and retry.
 

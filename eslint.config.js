@@ -8,6 +8,8 @@ const allowed = {
   'apps/server': [
     'node:crypto',
     'node:path',
+    'node:sqlite',
+    'node:fs',
     '@fastify/websocket',
     '@fastify/cookie',
     '@fastify/static',
