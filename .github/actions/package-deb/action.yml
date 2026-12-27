@@ -1,0 +1,17 @@
+name: Package Flush Poker
+description: Build and upload the Debian package from the current checkout and production builds.
+runs:
+  using: composite
+  steps:
+    - name: Assemble the Debian package
+      id: build
+      shell: bash
+      run: bash scripts/build-deb.sh
+    - name: Upload Debian package
+      uses: actions/upload-artifact@v4
+      with:
+        name: flush-poker-deb-${{ steps.build.outputs.commit }}
+        path: |
+          ${{ steps.build.outputs.package }}
+          ${{ steps.build.outputs.package }}.sha256
+        if-no-files-found: error

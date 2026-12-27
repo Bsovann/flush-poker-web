@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { entrySchema, errorSchema, healthSchema, inviteSchema, roomIdSchema } from '@flush/protocol'
+import {
+  betaConfigSchema,
+  entrySchema,
+  errorSchema,
+  healthSchema,
+  inviteSchema,
+  roomIdSchema,
+} from '@flush/protocol'
 import { CardFan } from './CardFan'
 import { Room } from './Room'
 
@@ -128,11 +135,23 @@ function Lobby() {
   const [link, setLink] = useState(initial)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [requiresCode, setRequiresCode] = useState(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    async function check() {
+      const reply = await fetch('/api/config', { signal: controller.signal })
+      if (reply.ok) setRequiresCode(betaConfigSchema.parse(await reply.json()).hostCodeRequired)
+    }
+    void check().catch(() => {})
+    return () => controller.abort()
+  }, [])
   const invited = joining && !!initial && !!parseInvite(initial)
   async function enter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
-    const name = String(new FormData(event.currentTarget).get('name')).trim()
+    const data = new FormData(event.currentTarget)
+    const name = String(data.get('name')).trim()
+    const hostCode = data.get('hostCode')
     const invitation = joining ? parseInvite(link) : null
     if (!name) return setError('Enter your name to take a seat.')
     if (joining && !invitation) return setError('Paste a complete invite link from this site.')
@@ -143,10 +162,20 @@ function Lobby() {
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, invite: invitation?.invite }),
+        body: JSON.stringify(
+          invitation
+            ? { name, invite: invitation.invite }
+            : { name, hostCode: hostCode || undefined },
+        ),
       })
       const body = await response.json()
       if (!response.ok) {
+        if (
+          !invitation &&
+          response.status === 403 &&
+          errorSchema.safeParse(body).data?.message.includes('host code')
+        )
+          setRequiresCode(true)
         setError(errorSchema.parse(body).message)
         setBusy(false)
         return
@@ -210,6 +239,12 @@ function Lobby() {
               />
             </span>
           </label>
+          {!joining && requiresCode && (
+            <label>
+              Beta host code
+              <input name="hostCode" type="password" autoComplete="off" maxLength={128} required />
+            </label>
+          )}
           {joining && !invited && (
             <label>
               Invite link
@@ -238,7 +273,34 @@ function Lobby() {
           )}
         </form>
       </div>
+      <PrivacyNotice />
     </>
+  )
+}
+
+function PrivacyNotice() {
+  const dialog = useRef<HTMLDialogElement>(null)
+  return (
+    <footer className="privacy-footer">
+      <button className="help" onClick={() => dialog.current?.showModal()}>
+        Beta privacy
+      </button>
+      <dialog ref={dialog} aria-labelledby="beta-privacy">
+        <h2 id="beta-privacy">Beta privacy</h2>
+        <p>
+          Use a nickname. Other players at your table can see it. The server keeps your nickname and
+          table state for up to six hours. Private recovery backups can retain that data for up to
+          24 hours.
+        </p>
+        <p>
+          Your browser stores a cookie so you can return to your seat. Clearing it ends your access
+          to that seat. The server uses short-lived connection limits to protect the beta.
+        </p>
+        <button className="primary" onClick={() => dialog.current?.close()}>
+          Close
+        </button>
+      </dialog>
+    </footer>
   )
 }
 

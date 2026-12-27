@@ -46,3 +46,19 @@ jobs:
           for port in 3000 5173; do
             curl -fsS "http://127.0.0.1:$port/health" | jq -e '. == {"version":1,"status":"ok"}'
           done
+
+  package-deb:
+    name: Build Debian package
+    if: github.event_name == 'push' && github.ref_type == 'branch' && !github.event.deleted
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: ./.github/actions/package-deb

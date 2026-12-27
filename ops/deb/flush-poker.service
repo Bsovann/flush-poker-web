@@ -1,0 +1,17 @@
+[Unit]
+Description=Flush Poker private beta
+After=network.target
+
+[Service]
+Type=exec
+DynamicUser=yes
+StateDirectory=flush-poker
+StateDirectoryMode=0700
+WorkingDirectory=/usr/lib/flush-poker/app
+EnvironmentFile=/etc/flush-poker/beta.env
+ExecStart=/usr/lib/flush-poker/bin/node apps/server/dist/index.js
+Restart=on-failure
+RestartSec=3s
+
+[Install]
+WantedBy=multi-user.target
