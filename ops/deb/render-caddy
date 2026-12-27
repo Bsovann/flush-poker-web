@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+origin_host=${1:?Usage: render-caddy.sh HOST}
+if [[ ! $origin_host =~ ^[a-zA-Z0-9]+([.-][a-zA-Z0-9]+)+$ ]] || (( ${#origin_host} > 253 )); then
+  echo 'Use a DNS hostname or a public IPv4 address without a scheme, port, or path.' >&2
+  exit 2
+fi
+
+cat <<CONFIG
+{
+    admin off
+}
+https://$origin_host {
+    reverse_proxy 127.0.0.1:3000
+CONFIG
+
+if [[ $origin_host =~ ^([0-9]+\.){3}[0-9]+$ ]]; then
+  cat <<'CONFIG'
+    tls {
+        issuer acme {
+            dir https://acme-v02.api.letsencrypt.org/directory
+            profile shortlived
+            disable_tlsalpn_challenge
+        }
+    }
+CONFIG
+fi
+
+echo '}'

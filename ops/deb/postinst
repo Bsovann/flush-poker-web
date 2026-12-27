@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+    if [ -n "${2:-}" ] && [ -f /etc/flush-poker/beta.env ]; then
+        deb-systemd-invoke try-restart flush-poker.service flush-poker-https.service
+    fi
+fi

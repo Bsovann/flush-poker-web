@@ -1,0 +1,55 @@
+#!/bin/bash
+set -euo pipefail
+
+if (( EUID != 0 || $# != 1 )); then
+    echo 'Usage: sudo flush-poker-configure HOST' >&2
+    exit 2
+fi
+
+origin_host=${1,,}
+config_dir=/etc/flush-poker
+caddy=/usr/lib/flush-poker/bin/caddy
+proxy_config=$(/usr/lib/flush-poker/bin/render-caddy "$origin_host" | "$caddy" fmt -)
+printf '%s\n' "$proxy_config" | "$caddy" adapt --adapter caddyfile --config - >/dev/null
+
+if [[ -f $config_dir/beta.env ]] &&
+   ! grep -Fxq "PUBLIC_ORIGIN=https://$origin_host" "$config_dir/beta.env"; then
+    echo 'Flush Poker is already configured for a different host. Review its config before changing the public origin.' >&2
+    exit 2
+fi
+
+install -d -m 0755 "$config_dir"
+if [[ ! -f $config_dir/beta.env ]]; then
+    (
+        umask 077
+        env_file=$(mktemp "$config_dir/beta.env.XXXXXX")
+        trap 'rm -f -- "$env_file"' EXIT
+        cat > "$env_file" <<CONFIG
+PUBLIC_ORIGIN=https://$origin_host
+BETA_HOST_CODE=$(openssl rand -hex 24)
+BETA_METRICS_TOKEN=$(openssl rand -hex 24)
+TABLE_DB_PATH=/var/lib/flush-poker/tables.sqlite
+HOST=127.0.0.1
+PORT=3000
+TRUSTED_PROXY=127.0.0.1
+CONFIG
+        mv -T -- "$env_file" "$config_dir/beta.env"
+    )
+fi
+chmod 0600 "$config_dir/beta.env"
+printf '%s\n' "$proxy_config" > "$config_dir/Caddyfile"
+chmod 0644 "$config_dir/Caddyfile"
+
+systemctl enable flush-poker.service flush-poker-https.service
+systemctl restart flush-poker.service
+for attempt in {1..15}; do
+    if systemctl is-active --quiet flush-poker.service &&
+       curl -fsS --max-time 2 --noproxy '*' http://127.0.0.1:3000/health >/dev/null; then
+        systemctl restart flush-poker-https.service
+        printf 'Local app is healthy. Check https://%s/health once the public certificate is issued.\n' "$origin_host"
+        exit 0
+    fi
+    sleep 1
+done
+echo 'Local health check failed. See sudo journalctl -u flush-poker -n 50 --no-pager.' >&2
+exit 1

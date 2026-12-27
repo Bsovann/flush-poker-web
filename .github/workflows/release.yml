@@ -72,3 +72,5 @@ jobs:
           git -c core.hooksPath=.githooks commit -m "Release: Publish $tag"
           git tag -a "$tag" -m "Flush Poker Web $tag"
           git push --atomic origin "HEAD:$GITHUB_REF" "refs/tags/$tag"
+      # A push made with the workflow token does not trigger the Verify workflow.
+      - uses: ./.github/actions/package-deb

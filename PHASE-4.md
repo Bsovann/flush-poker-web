@@ -2,6 +2,21 @@
 
 The beta supports private, play-chip tables for two to six players. Give the host code only to people who should create tables. Players join with a regular room invite. Replacing the host code takes effect on restart and existing room invitations keep their usual validity.
 
+## Install the Ubuntu package
+
+Every branch push runs **Verify → Build Debian package** for the commit at the tip of the push. Download the artifact named `flush-poker-deb-<commit SHA>` from that run. GitHub Actions release commits produce the same artifact in their **Release** run. Extract the artifact ZIP and verify the bundled SHA-256 checksum with `sha256sum -c <checksum-file>`.
+
+The package targets Ubuntu 24.04 on amd64 and includes the compiled app, production dependencies, Node 24, Caddy and both systemd units. Copy the `.deb` to the VPS. Allow inbound TCP 80 and 443, keep TCP 3000 private, and use a server with no other service on ports 80 and 443.
+
+```sh
+sudo apt install ./flush-poker-beta_*.deb
+sudo flush-poker-configure YOUR_STATIC_IPV4_OR_HOSTNAME
+```
+
+Use a public static IPv4 address or a hostname whose DNS points at the VPS. The configuration command generates both beta credentials, starts the services and configures public HTTPS. From another device, verify `https://YOUR_STATIC_IPV4_OR_HOSTNAME/health` with normal TLS verification. If the certificate is pending, check `sudo journalctl -u flush-poker-https -n 60 --no-pager`. Read the host code privately on the VPS with `sudo grep '^BETA_HOST_CODE=' /etc/flush-poker/beta.env`.
+
+The package uses `/var/lib/flush-poker/tables.sqlite`. For a backup, run `sudo /usr/lib/flush-poker/bin/node /usr/lib/flush-poker/app/scripts/table-backup.ts SOURCE NEW_DESTINATION` with absolute paths. Package removal leaves configuration and SQLite state for recovery. Update the package to update its bundled runtimes. For a local package build on Linux amd64, run `npm ci`, `npm run build`, then `bash scripts/build-deb.sh`. Find the package and checksum in `dist/deb`.
+
 ## Configure a single server
 
 Use Node 24 on an always-on host with persistent storage. Build the approved release with `npm ci` and `npm run build`, then run `npm start` at the repo root under the hosting service or process supervisor. Put the server behind a TLS proxy that forwards HTTP and WebSocket upgrades on the same origin. Leave the upstream reachable only by that proxy.

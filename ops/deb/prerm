@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+    deb-systemd-invoke stop flush-poker-https.service flush-poker.service
+    systemctl disable --no-reload flush-poker-https.service flush-poker.service
+fi
