@@ -1,6 +1,6 @@
 # Phase 2 · Private heads-up tables
 
-The sections below describe the original prototype. See [Phase 3](PHASE-3.md) for the current room behavior and storage.
+The sections below describe the original prototype. See [Phase 3](PHASE-3.md) for the current room behavior and storage and [Phase 4](PHASE-4.md) for public HTTPS configuration.
 
 ## Play a hand
 

@@ -19,6 +19,8 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:beta-load": "node scripts/beta-load.ts",
+    "table:copy": "node scripts/table-backup.ts",
     "test:browser": "node --test tests/heads-up.ts",
     "build": "npm run build -w @flush/server && npm run build -w @flush/web",
     "release:preview": "node scripts/release.ts",

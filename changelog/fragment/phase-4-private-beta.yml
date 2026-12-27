@@ -1,0 +1,4 @@
+minor_changes:
+  - (beta) Require a host code for public table creation and keep guest admission invite-only.
+  - (server) Bound admission and WebSocket traffic and expose private aggregate metrics.
+  - (operations) Add a SQLite backup and restore command and document the beta rehearsal.

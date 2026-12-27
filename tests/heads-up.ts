@@ -3,7 +3,23 @@ import { test } from 'node:test'
 import { chromium, type Page } from 'playwright'
 import { ackSchema, snapshotSchema } from '@flush/protocol'
 
-const lobby = 'http://127.0.0.1:5173/'
+const lobby = process.env.BETA_TEST_ORIGIN ?? 'http://127.0.0.1:5173/'
+
+function launch() {
+  const executablePath = process.env.CHROMIUM_PATH
+  const spki = process.env.BETA_TEST_CERT_SPKI
+  return chromium.launch({
+    ...(executablePath ? { executablePath } : {}),
+    ...(spki ? { args: ['--ignore-certificate-errors-spki-list=' + spki] } : {}),
+  })
+}
+
+async function createTable(page: Page) {
+  await page.getByLabel('Your name').fill('Alex')
+  const code = process.env.BETA_HOST_CODE
+  if (code) await page.getByLabel('Beta host code').fill(code)
+  await page.keyboard.press('Enter')
+}
 
 function observe(page: Page) {
   page.setDefaultTimeout(8000)
@@ -20,8 +36,7 @@ function observe(page: Page) {
 }
 
 test('a snapshot and an unrelated acknowledgement cannot unlock a pending request', async (t) => {
-  const executablePath = process.env.CHROMIUM_PATH
-  const browser = await chromium.launch(executablePath ? { executablePath } : {})
+  const browser = await launch()
   t.after(() => browser.close())
   const page = await browser.newPage()
   page.setDefaultTimeout(8000)
@@ -36,8 +51,7 @@ test('a snapshot and an unrelated acknowledgement cannot unlock a pending reques
     })
   })
   await page.goto(lobby)
-  await page.getByLabel('Your name').fill('Alex')
-  await page.keyboard.press('Enter')
+  await createTable(page)
   await page.getByRole('button', { name: 'Sit out next hand' }).click()
   const resume = page.getByRole('button', { name: 'Play next hand' })
   await resume.waitFor()
@@ -49,8 +63,7 @@ test('a snapshot and an unrelated acknowledgement cannot unlock a pending reques
 })
 
 test('private browser game survives a refresh and deals again', async (t) => {
-  const executablePath = process.env.CHROMIUM_PATH
-  const browser = await chromium.launch(executablePath ? { executablePath } : {})
+  const browser = await launch()
   t.after(() => browser.close())
   const host = await browser.newPage()
   const guest = await browser.newPage({
@@ -61,8 +74,12 @@ test('private browser game survives a refresh and deals again', async (t) => {
   const pages = [host, guest]
   const [hostFrames, guestFrames] = [observe(host), observe(guest)]
   await Promise.all(pages.map((p) => p.goto(lobby)))
-  await host.getByLabel('Your name').fill('Alex')
-  await host.keyboard.press('Enter')
+  await guest.getByRole('button', { name: 'Beta privacy' }).focus()
+  await guest.keyboard.press('Enter')
+  await guest.getByRole('dialog', { name: 'Beta privacy' }).waitFor()
+  await guest.keyboard.press('Escape')
+  assert(await guest.getByRole('dialog').isHidden())
+  await createTable(host)
   const link = await host.getByLabel('Invite link').inputValue()
   // Opening the invite in an existing lobby changes just the URL fragment.
   await guest.getByText('Server online').waitFor()
@@ -114,14 +131,12 @@ test('private browser game survives a refresh and deals again', async (t) => {
 })
 
 test('six browser profiles fill a table and finish two hands', async (t) => {
-  const executablePath = process.env.CHROMIUM_PATH
-  const browser = await chromium.launch(executablePath ? { executablePath } : {})
+  const browser = await launch()
   t.after(() => browser.close())
   const host = await browser.newPage({ viewport: { width: 360, height: 760 } })
   const frames = observe(host)
   await host.goto(lobby)
-  await host.getByLabel('Your name').fill('Alex')
-  await host.keyboard.press('Enter')
+  await createTable(host)
   const link = await host.getByLabel('Invite link').inputValue()
   const pages = [host]
   for (const name of ['Sam', 'Lee', 'Jo', 'Dana', 'Avery']) {

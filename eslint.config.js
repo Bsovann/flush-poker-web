@@ -9,6 +9,7 @@ const allowed = {
     'node:crypto',
     'node:path',
     'node:sqlite',
+    'node:perf_hooks',
     'node:fs',
     '@fastify/websocket',
     '@fastify/cookie',

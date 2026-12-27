@@ -8,8 +8,9 @@ const name = z
   .min(1)
   .max(20)
   .regex(/^[^\p{Cc}\p{Cf}]+$/u)
-export const createSchema = z.strictObject({ name })
-export const joinSchema = createSchema.extend({ invite: inviteSchema })
+export const createSchema = z.strictObject({ name, hostCode: z.string().max(128).optional() })
+export const betaConfigSchema = z.strictObject({ hostCodeRequired: z.boolean() })
+export const joinSchema = z.strictObject({ name, invite: inviteSchema })
 export const entrySchema = z.strictObject({ room: roomIdSchema })
 export const errorSchema = z.strictObject({ type: z.literal('error'), message: z.string() })
 

@@ -1,0 +1,24 @@
+groups:
+  - name: flush-poker-beta
+    rules:
+      - alert: FlushPokerUnavailable
+        expr: up{job="flush-poker"} == 0
+        for: 2m
+        annotations:
+          summary: Flush Poker metrics endpoint is unreachable.
+      - alert: FlushPokerTableErrors
+        expr: increase(flush_table_errors_total{job="flush-poker"}[5m]) > 0
+        annotations:
+          summary: A table update or cleanup failed.
+      - alert: FlushPokerSlowCommands
+        expr: >-
+          rate(flush_command_seconds_sum{job="flush-poker"}[5m])
+          / rate(flush_command_seconds_count{job="flush-poker"}[5m]) > 0.2
+        for: 5m
+        annotations:
+          summary: Average server move processing exceeds 200 milliseconds.
+      - alert: FlushPokerHighConnectionCount
+        expr: flush_live_connections{job="flush-poker"} > 300
+        for: 5m
+        annotations:
+          summary: The beta is approaching its 400 concurrent socket limit.

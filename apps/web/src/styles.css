@@ -824,3 +824,8 @@ dialog .primary {
     animation: none !important;
   }
 }
+
+.privacy-footer {
+  text-align: center;
+  font-size: 0.85rem;
+}

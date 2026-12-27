@@ -48,6 +48,10 @@ Copy the [change template](changelog/fragment/00000-template.yml) to a uniquely 
 
 Merging an approved pull request from an `rc/*` branch in this repository into `master` starts **Actions → Release** automatically. The workflow calculates the version, updates the [changelog](changelog/changelog.md), verifies the result and tags the release. Manual runs remain available on the default branch. See the [versioning policy](docs/versioning.md) for examples and local use.
 
+## Private beta
+
+Use the [Phase 4 runbook](PHASE-4.md) for HTTPS hosting, host codes, monitoring, recovery and the launch rehearsal.
+
 ## Project guide
 
 - [Phase 0 checklist and verification](PHASE-0.md) and [migration plan](docs/migration-plan.md)

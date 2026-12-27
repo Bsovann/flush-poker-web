@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { entrySchema, responseSchema, snapshotSchema, type Snapshot } from '@flush/protocol'
 import { TableStore } from '../apps/server/src/table-store.ts'
 import { buildServer } from '../apps/server/src/app.ts'
+import { copyTableDatabase } from '../scripts/table-backup.ts'
 
 const origin = 'https://poker.example'
 const headers = { origin, host: 'poker.example' }
@@ -290,8 +291,14 @@ test('a restarted server restores private cards and an acknowledged call can be 
     }
     expect(await resumed.send(fold)).toMatchObject({ street: 'complete', revision: 4 })
     const settled = resumed.read()
+    const recoveredPath = joinPath(folder, 'recovered.sqlite')
+    // Copy with the source connection live so the backup must include its WAL transactions.
+    await copyTableDatabase(options.databasePath, recoveredPath)
+    await expect(copyTableDatabase(options.databasePath, recoveredPath)).rejects.toMatchObject({
+      code: 'EEXIST',
+    })
     await app.close()
-    await start(options)
+    await start({ databasePath: recoveredPath })
     const recovered = await connect(path, button === 'A' ? hostCookie : cookie)
     expect(await recovered.send(fold)).toMatchObject({
       street: 'complete',
@@ -305,4 +312,83 @@ test('a restarted server restores private cards and an acknowledged call can be 
     await app.close()
     rmSync(folder, { recursive: true, force: true })
   }
+})
+
+test('beta host gate leaves guest invitations available and keeps metrics private', async () => {
+  const hostCode = 'a'.repeat(48)
+  const metricsToken = 'b'.repeat(48)
+  await start({ hostCode, metricsToken })
+  const endpoint = '/api/rooms'
+  const create = (code?: string) =>
+    app.inject({
+      method: 'POST',
+      url: endpoint,
+      headers,
+      payload: { name: 'Alex', hostCode: code },
+    })
+  expect((await app.inject('/api/config')).json()).toEqual({ hostCodeRequired: true })
+  expect((await create()).statusCode).toBe(403)
+  expect((await create('wrong')).statusCode).toBe(403)
+  const room = await create(hostCode)
+  expect(room.statusCode).toBe(200)
+  const path = endpoint + '/' + entrySchema.parse(room.json()).room
+  const hostCookie = room.headers['set-cookie']!.toString().split(';')[0]!
+  const host = await connect(path, hostCookie)
+  const invite = host.read().invite!
+  const guest = await app.inject({
+    method: 'POST',
+    url: path + '/join',
+    headers,
+    payload: { name: 'Sam', invite },
+  })
+  expect(guest.statusCode).toBe(200)
+  expect((await app.inject('/ops/metrics')).statusCode).toBe(401)
+  const metrics = await app.inject({
+    url: '/ops/metrics',
+    headers: { authorization: 'Bearer ' + metricsToken },
+  })
+  expect(metrics.body).toContain('flush_rooms_created_total 1')
+  expect(metrics.body).toContain('flush_joins_accepted_total 1')
+  for (const secret of [hostCode, metricsToken, invite, hostCookie, 'Alex', 'Sam'])
+    expect(metrics.body).not.toContain(secret)
+})
+
+test('room creation rate limit ignores forwarded IPs from untrusted peers', async () => {
+  await start({ hostCode: 'test' })
+  for (let i = 0; i < 13; i++) {
+    const reply = await app.inject({
+      method: 'POST',
+      url: '/api/rooms',
+      headers: { ...headers, 'x-forwarded-for': '192.0.2.' + (i + 1) },
+      payload: { name: 'Alex', hostCode: 'wrong' },
+    })
+    expect(reply.statusCode).toBe(i < 12 ? 403 : 429)
+    if (i === 12) expect(reply.headers['retry-after']).toBe('60')
+  }
+})
+
+test('a seat can use three tabs and a disconnected tab frees its slot', async () => {
+  const { path, host, hostCookie } = await open()
+  const second = await connect(path, hostCookie)
+  await connect(path, hostCookie)
+  const extra = new WebSocket(base + path + '/live', {
+    headers: { ...headers, cookie: hostCookie },
+  })
+  const code = await new Promise<number>((resolve, reject) => {
+    extra.once('close', resolve)
+    extra.once('error', reject)
+  })
+  expect(code).toBe(1013)
+  const update = new Promise((resolve) => host.socket.once('message', resolve))
+  second.socket.close()
+  await update
+  expect((await connect(path, hostCookie)).read().you).toBe('A')
+})
+
+test('too many socket messages closes the tab without changing its seat cookie', async () => {
+  const { host, path, hostCookie } = await open()
+  const code = new Promise<number>((resolve) => host.socket.once('close', resolve))
+  for (let i = 0; i < 41; i++) host.socket.send('{}')
+  expect(await code).toBe(1008)
+  expect((await connect(path, hostCookie)).read().you).toBe('A')
 })

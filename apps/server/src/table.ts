@@ -79,6 +79,10 @@ export class Table {
   get expired() {
     return Date.now() >= this.expires
   }
+  connectionsFor(seat: SeatId) {
+    return [...this.sockets.values()].filter((id) => id === seat).length
+  }
+
   connections() {
     return this.sockets.keys()
   }
